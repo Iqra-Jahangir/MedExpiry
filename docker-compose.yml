@@ -1,0 +1,8 @@
+# Local database only: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: medexpiry, POSTGRES_PASSWORD: medexpiry, POSTGRES_DB: medexpiry }
+    ports: ['5432:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes: { pgdata: {} }

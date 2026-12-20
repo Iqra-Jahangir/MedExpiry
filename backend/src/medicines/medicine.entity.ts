@@ -1,0 +1,32 @@
+import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { StorageType } from '../common/enums';
+import { Category } from '../categories/category.entity';
+import { Household } from '../households/household.entity';
+import { User } from '../users/user.entity';
+
+@Entity('medicines')
+@Check('"quantity" >= 0')
+@Check('"lowStockThreshold" >= 0')
+export class Medicine {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ length: 100 }) name: string;
+  @Column({ type: 'int' }) quantity: number;
+  @Column({ length: 20, default: 'tablets' }) unit: string;
+  @Column({ type: 'int', default: 5 }) lowStockThreshold: number;
+  @Index() @Column({ type: 'date' }) expiryDate: string;
+  @Column({ type: 'enum', enum: StorageType, default: StorageType.ROOM_TEMPERATURE }) storage: StorageType;
+  @Column({ type: 'varchar', length: 60, nullable: true }) forWhom: string | null;
+  @Column({ type: 'text', nullable: true }) notes: string | null;
+  @Column({ type: 'timestamp', nullable: true }) lastRefilledAt: Date | null;
+  @ManyToOne(() => Category, (c) => c.medicines, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'categoryId' }) category: Category | null;
+  @Column({ type: 'uuid', nullable: true }) categoryId: string | null;
+  @ManyToOne(() => Household, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'householdId' }) household: Household;
+  @Index() @Column() householdId: string;
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'createdById' }) createdBy: User | null;
+  @Column({ type: 'uuid', nullable: true }) createdById: string | null;
+  @CreateDateColumn() createdAt: Date;
+  @UpdateDateColumn() updatedAt: Date;
+}
