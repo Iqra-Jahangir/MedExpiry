@@ -3,8 +3,6 @@
 Household medicine tracker: expiry dates, stock levels, storage, refill reminders and one shared inventory per family.
 **Stack:** React (Vite) · NestJS · PostgreSQL (TypeORM) · JWT auth · GitHub Actions CI
 
-## Run it locally (5 minutes)
-
 # 1. Database (Docker, or any local PostgreSQL 14+ with the same credentials)
 docker compose up -d
 
