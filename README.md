@@ -1,17 +1,16 @@
-# 💊 MedExpiry
+# MedExpiry
 
 Household medicine tracker: expiry dates, stock levels, storage, refill reminders and one shared inventory per family.
 **Stack:** React (Vite) · NestJS · PostgreSQL (TypeORM) · JWT auth · GitHub Actions CI
 
 ## Run it locally (5 minutes)
 
-```bash
 # 1. Database (Docker, or any local PostgreSQL 14+ with the same credentials)
 docker compose up -d
 
 # 2. Backend
 cd backend
-cp .env.example .env            # set DB_PASSWORD=medexpiry, a long JWT_SECRET and (optional) GEMINI_API_KEY
+cp .env.example .env          
 npm install
 npm run migration:run           # creates all tables (DB_SYNC=false for this step is also fine)
 npm run seed                    # demo household, 2 accounts, 10 medicines, history, notifications
@@ -21,7 +20,7 @@ npm run start:dev               # http://localhost:3000/api
 cd frontend
 npm install
 npm run dev                     # http://localhost:5173  (proxies /api to the backend)
-```
+
 
 Demo logins (from the seed): **admin@medexpiry.test / Admin@123** and **member@medexpiry.test / Member@123** (invite code `DEMO42`).
 
@@ -74,8 +73,6 @@ Every morning at 07:00 (after the daily check) each member gets **one** email wi
 On **Add medicine**, take or upload a photo of the box and the form is pre-filled with the name, expiry date, quantity and unit. The person always reviews and saves; nothing is stored automatically.
 
 - Backend: `POST /api/medicines/scan` (login required) sends the photo to Google Gemini and **validates** the answer (real dates only, known units, sane quantities) before returning it. Limited to 20 scans per user per hour.
-- Setup: create a free key at https://aistudio.google.com/apikey and put it in `backend/.env` as `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default `gemini-flash-latest`). Without a key the feature shows "not set up" and everything else works.
-- The key lives only on the server. Do not scan labels that show a person's name.
 
 ## Requirements checklist
 | Requirement | Where |
@@ -92,6 +89,3 @@ On **Add medicine**, take or upload a photo of the box and the form is pre-fille
 | Postman tests | `postman/` (16 requests incl. 401, 403, 400, workflow) |
 | CI | `.github/workflows/ci.yml` (typecheck, build, 26 tests on a Postgres service; frontend test + build) |
 
-## Deployment notes
-Set `DB_SYNC=false`, run `npm run migration:run` against the hosted database, set `DB_SSL=true` if your provider requires it, `CORS_ORIGIN` to the frontend URL, and `VITE_API_URL` (frontend build) to `https://<api-host>/api`. Never commit `.env`.
-Check the free-tier limits of whichever host you choose before the demo.
