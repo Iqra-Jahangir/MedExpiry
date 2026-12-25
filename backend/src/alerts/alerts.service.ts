@@ -73,12 +73,13 @@ export class AlertsService {
     const { items } = await this.views(householdId);
     const todo: NewNotification[] = [];
     for (const m of items) {
+      const openedNote = m.expiredDueToOpening ? ' (opened shelf life)' : '';
       if (m.isExpired) {
-        todo.push({ type: NotificationType.EXPIRED, medicineId: m.id, dedupeKey: `EXPIRED:${m.id}:${m.expiryDate}`,
-          message: `${m.name} expired on ${m.expiryDate}. Please dispose of it safely and replace it if needed.` });
+        todo.push({ type: NotificationType.EXPIRED, medicineId: m.id, dedupeKey: `EXPIRED:${m.id}:${m.effectiveExpiryDate}`,
+          message: `${m.name} expired on ${m.effectiveExpiryDate}${openedNote}. Please dispose of it safely and replace it if needed.` });
       } else if (m.isExpiring) {
-        todo.push({ type: NotificationType.EXPIRING, medicineId: m.id, dedupeKey: `EXPIRING:${m.id}:${m.expiryDate}`,
-          message: `${m.name} expires ${m.daysLeft === 0 ? 'today' : `in ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`} (${m.expiryDate}).` });
+        todo.push({ type: NotificationType.EXPIRING, medicineId: m.id, dedupeKey: `EXPIRING:${m.id}:${m.effectiveExpiryDate}`,
+          message: `${m.name} expires ${m.daysLeft === 0 ? 'today' : `in ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`} (${m.effectiveExpiryDate}${openedNote}).` });
       }
       if (settings.refillAlertsOn && m.isLow && !m.isExpired) {
         todo.push({ type: NotificationType.LOW_STOCK, medicineId: m.id, dedupeKey: `LOW:${m.id}:${m.lastRefilledAt ? new Date(m.lastRefilledAt).getTime() : 0}`,

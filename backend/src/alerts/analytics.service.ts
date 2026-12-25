@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLog } from '../audit/audit-log.entity';
+import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
 import { AuditAction } from '../common/enums';
 import { toView } from '../common/medicine-status';
+import { computeStockForecast, FORECAST_WINDOW_DAYS } from '../common/stock-forecast';
 import { Medicine } from '../medicines/medicine.entity';
 import { RemindersService } from './reminders.service';
 
@@ -12,7 +14,12 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 @Injectable()
 export class AnalyticsService {
-  constructor(@InjectRepository(Medicine) private meds: Repository<Medicine>, @InjectRepository(AuditLog) private audits: Repository<AuditLog>, private reminders: RemindersService) {}
+  constructor(
+    @InjectRepository(Medicine) private meds: Repository<Medicine>,
+    @InjectRepository(AuditLog) private audits: Repository<AuditLog>,
+    private audit: AuditService,
+    private reminders: RemindersService,
+  ) {}
 
   async summary(user: AuthUser) {
     const lead = (await this.reminders.forHousehold(user.householdId)).expiryLeadDays;
@@ -31,7 +38,7 @@ export class AnalyticsService {
     let expired = 0, later = 0;
     for (const i of items) {
       if (i.isExpired) { expired++; continue; }
-      const slot = months.find((m) => m.key === i.expiryDate.slice(0, 7));
+      const slot = months.find((m) => m.key === i.effectiveExpiryDate.slice(0, 7));
       slot ? slot.count++ : later++;
     }
 
@@ -43,6 +50,22 @@ export class AnalyticsService {
     uses.forEach((u) => perDay.set(iso(u.createdAt), (perDay.get(iso(u.createdAt)) ?? 0) + Number(u.details?.amount ?? 0)));
     const usage = Array.from({ length: 14 }, (_, k) => { const d = iso(new Date(since.getTime() + k * 86400000)); return { date: d, doses: perDay.get(d) ?? 0 }; });
 
+    // Stock forecasting from the last 30 days of MEDICINE_USE audit logs
+    const usage30 = await this.audit.usageTotalsLastDays(user.householdId, FORECAST_WINDOW_DAYS);
+    const forecast = items
+      .filter((i) => !i.isExpired && i.quantity > 0)
+      .map((i) => ({
+        id: i.id,
+        name: i.name,
+        quantity: i.quantity,
+        unit: i.unit,
+        effectiveExpiryDate: i.effectiveExpiryDate,
+        daysLeft: i.daysLeft,
+        ...computeStockForecast(i.quantity, i.daysLeft, usage30.get(i.id) ?? 0, now),
+      }))
+      .filter((f) => f.dailyUsage > 0)
+      .sort((a, b) => Number(b.willExpireBeforeUsed) - Number(a.willExpireBeforeUsed) || (a.daysUntilRunOut ?? 99999) - (b.daysUntilRunOut ?? 99999));
+
     const discarded = await this.audits.createQueryBuilder('a')
       .where('a.householdId = :h AND a.action = :act', { h: user.householdId, act: AuditAction.MEDICINE_DELETE }).getMany();
     return {
@@ -50,6 +73,8 @@ export class AnalyticsService {
       byCategory,
       expiryTimeline: { expired, months, later },
       usage,
+      forecast,
+      forecastSummary: { trackedCount: forecast.length, expiringBeforeUsedCount: forecast.filter((f) => f.willExpireBeforeUsed).length },
       waste: { discardedExpired: discarded.filter((d) => d.details?.wasExpired).length, discardedInDate: discarded.filter((d) => !d.details?.wasExpired).length },
     };
   }

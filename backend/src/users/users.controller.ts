@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, HttpCode, Patch, Post, Unauthori
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { Repository } from 'typeorm';
 import { DigestService } from '../alerts/digest.service';
 import { PASSWORD_MSG, PASSWORD_RULE } from '../auth/dto/auth.dto';
@@ -12,6 +12,7 @@ import { User } from './user.entity';
 class UpdateProfileDto {
   @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @Length(2, 60) name?: string;
   @IsOptional() @IsBoolean({ message: 'emailReminders must be true or false' }) emailReminders?: boolean;
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? (value.trim() || null) : value)) @IsString() @MaxLength(500, { message: 'Allergies must be 500 characters or fewer' }) allergies?: string | null;
 }
 class ChangePasswordDto {
   @IsString() currentPassword: string;
@@ -27,9 +28,10 @@ export class UsersController {
     const patch: Partial<User> = {};
     if (dto.name) patch.name = dto.name;
     if (dto.emailReminders !== undefined) patch.emailReminders = dto.emailReminders;
+    if (dto.allergies !== undefined) patch.allergies = dto.allergies;
     if (Object.keys(patch).length) await this.users.update(u.id, patch);
     const fresh = await this.users.findOneByOrFail({ id: u.id });
-    return { id: fresh.id, name: fresh.name, email: fresh.email, role: fresh.role, householdId: fresh.householdId, emailReminders: fresh.emailReminders };
+    return { id: fresh.id, name: fresh.name, email: fresh.email, role: fresh.role, householdId: fresh.householdId, emailReminders: fresh.emailReminders, allergies: fresh.allergies ?? null };
   }
 
   /** Sends the signed-in person an example reminder email (or prints it in the server log when SMTP is not configured). */

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { alertsApi, reminderApi } from '../../api';
 import { Alert, Button, Card, PageHeader, SkeletonList } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -69,6 +70,33 @@ function Insights() {
         <p style={{ fontSize: '1.1rem' }}><b>{data.waste.discardedExpired}</b> medicine{data.waste.discardedExpired === 1 ? '' : 's'} thrown away expired</p>
         <p className="muted">{data.totals.expired > 0 ? `${data.totals.expired} more expired medicine${data.totals.expired === 1 ? ' is' : 's are'} still in your cabinet.` : 'Nothing expired in your cabinet right now. 👏'}</p>
         <p className="muted small">Tip: a shorter reminder window means fewer surprises. Check "Expiring soon" every month.</p>
+      </Card>
+      <Card title="Stock forecasting (last 30 days)">
+        {(!data.forecast || data.forecast.length === 0) ? (
+          <p className="muted">Record doses over a few days to see when medicines will run out or expire unused.</p>
+        ) : (
+          <>
+            {data.forecastSummary?.expiringBeforeUsedCount > 0 && (
+              <Alert type="warning">
+                <b>{data.forecastSummary.expiringBeforeUsedCount}</b> medicine{data.forecastSummary.expiringBeforeUsedCount === 1 ? '' : 's'} will expire before remaining stock is used up at the current pace.
+              </Alert>
+            )}
+            {data.forecast.map((f) => (
+              <div className="list-item" key={f.id}>
+                <div className="grow">
+                  <Link to={`/medicines/${f.id}`}><b>{f.name}</b></Link>
+                  <div className="small muted">
+                    {f.dailyUsage} {f.unit}/day · runs out in about <b>{f.daysUntilRunOut}</b> day{f.daysUntilRunOut === 1 ? '' : 's'}
+                    {f.willExpireBeforeUsed ? ` · expires in ${f.daysLeft} day${f.daysLeft === 1 ? '' : 's'} (~${f.estimatedWasteUnits} ${f.unit} unused)` : ''}
+                  </div>
+                </div>
+                {f.willExpireBeforeUsed
+                  ? <span className="badge expiring">Expires first</span>
+                  : <span className="badge good">On track</span>}
+              </div>
+            ))}
+          </>
+        )}
       </Card>
     </div>
   );

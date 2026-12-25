@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser, Roles } from '../common/decorators';
 import { Role } from '../common/enums';
-import { CreateMedicineDto, MedicineQueryDto, RefillDto, UpdateMedicineDto, UseDoseDto } from './dto/medicine.dto';
+import { CreateMedicineDto, MarkOpenedDto, MedicineQueryDto, RefillDto, UpdateMedicineDto, UseDoseDto } from './dto/medicine.dto';
 import { ScanDto } from './dto/scan.dto';
 import { ScanService } from './scan.service';
 import { MedicinesService } from './medicines.service';
@@ -22,5 +22,6 @@ export class MedicinesController {
   @Roles(Role.ADMIN) @Delete(':id') remove(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.svc.remove(u, id); }
   @HttpCode(200) @Post(':id/use') use(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UseDoseDto) { return this.svc.useDose(u, id, dto); }
   @HttpCode(200) @Post(':id/refill') refill(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RefillDto) { return this.svc.refill(u, id, dto); }
+  @HttpCode(200) @Post(':id/open') markOpened(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: MarkOpenedDto) { return this.svc.markOpened(u, id, dto); }
   @Get(':id/history') history(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.svc.history(u, id); }
 }

@@ -63,6 +63,7 @@ export default function InventoryPage() {
   return (
     <>
       <PageHeader title="Medicines" subtitle="Everything in your household's cabinet">
+        <Link to="/doctor-summary" className="btn btn-secondary">🩺 Doctor summary</Link>
         <Button variant="secondary" onClick={exportCsv}>⬇ Export</Button>
         {isAdmin && <Button variant="secondary" onClick={() => setShowCats(true)}>Categories</Button>}
         <Link to="/medicines/new" className="btn">＋ Add medicine</Link>
@@ -83,7 +84,7 @@ export default function InventoryPage() {
           <Card><div style={{ opacity: meds.loading ? 0.6 : 1 }}><Table rows={meds.data} columns={[
             { key: 'name', header: 'Medicine', render: (m) => <><Link to={`/medicines/${m.id}`}><b>{m.name}</b></Link><div className="small muted">{m.category?.name || 'Uncategorised'}{m.forWhom ? ` · for ${m.forWhom}` : ''}</div></> },
             { key: 'status', header: 'Status', render: (m) => <StatusBadge status={m.status} /> },
-            { key: 'expiry', header: 'Expires', render: (m) => <>{formatDate(m.expiryDate)}<div className="small muted">{daysText(m.daysLeft)}</div></> },
+            { key: 'expiry', header: 'Expires', render: (m) => <>{formatDate(m.effectiveExpiryDate || m.expiryDate)}{m.expiredDueToOpening && <span className="small muted"> (opened)</span>}<div className="small muted">{daysText(m.daysLeft)}</div></> },
             { key: 'qty', header: 'Left', render: (m) => <b>{m.quantity} <span className="muted" style={{ fontWeight: 400 }}>{m.unit}</span></b> },
             { key: 'storage', header: 'Store', render: (m) => <span title={STORAGE[m.storage]?.label}>{STORAGE[m.storage]?.icon} <span className="small">{STORAGE[m.storage]?.label}</span></span> },
             { key: 'act', header: '', className: 'actions', render: (m) => <div className="row"><Button size="sm" variant="secondary" loading={busyId === m.id} disabled={m.quantity === 0 || m.isExpired} onClick={() => useOne(m)} aria-label={`Use one dose of ${m.name}`}>Use 1</Button><Link to={`/medicines/${m.id}`} className="btn btn-sm btn-secondary">Details</Link></div> },

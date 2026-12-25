@@ -26,7 +26,7 @@ function MedList({ type }) {
       {type === 'expired' && <Alert type="warning">Do not use expired medicines. Ask a pharmacist about safe disposal, then delete them here or replace them.</Alert>}
       {data.map((m) => (
         <div className="list-item" key={m.id}>
-          <div className="grow"><Link to={`/medicines/${m.id}`}><b>{m.name}</b></Link><div className="small muted">{type === 'low' ? `${m.quantity} ${m.unit} left (warning at ${m.lowStockThreshold})` : `${daysText(m.daysLeft)} · ${formatDate(m.expiryDate)}`}</div></div>
+          <div className="grow"><Link to={`/medicines/${m.id}`}><b>{m.name}</b></Link><div className="small muted">{type === 'low' ? `${m.quantity} ${m.unit} left (warning at ${m.lowStockThreshold})` : `${daysText(m.daysLeft)} · ${formatDate(m.effectiveExpiryDate || m.expiryDate)}${m.expiredDueToOpening ? ' (after opening)' : ''}`}</div></div>
           <StatusBadge status={m.status} /><Link className="btn btn-sm btn-secondary" to={`/medicines/${m.id}`}>{type === 'low' ? 'Refill' : 'Open'}</Link>
         </div>))}
     </>

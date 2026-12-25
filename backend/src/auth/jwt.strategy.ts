@@ -15,6 +15,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   /** Loads the user fresh each request, so removed members / changed roles take effect immediately. */
   async validate(payload: { sub: string }): Promise<AuthUser | null> {
     const u = await this.users.findOne({ where: { id: payload.sub } });
-    return u ? { id: u.id, name: u.name, email: u.email, role: u.role, householdId: u.householdId, emailReminders: u.emailReminders } : null;
+    return u ? { id: u.id, name: u.name, email: u.email, role: u.role, householdId: u.householdId, emailReminders: u.emailReminders, allergies: u.allergies ?? null } : null;
   }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { authApi } from '../../api';
-import { Alert, Button, Card, Input, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, Input, PageHeader, Textarea } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { errorMessage } from '../../utils/format';
@@ -9,6 +9,7 @@ export default function ProfilePage() {
   const { user, setUser, isAdmin } = useAuth();
   const toast = useToast();
   const [name, setName] = useState(user.name);
+  const [allergies, setAllergies] = useState(user.allergies || '');
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState('');
@@ -20,6 +21,15 @@ export default function ProfilePage() {
     if (name.trim().length < 2) return setErrors({ name: 'Name must be at least 2 characters' });
     setErrors({}); setBusy('name');
     try { setUser(await authApi.updateProfile({ name: name.trim() })); toast.success('Name updated'); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(''); }
+  };
+  const saveAllergies = async (e) => {
+    e.preventDefault();
+    setBusy('allergies');
+    try {
+      const u = await authApi.updateProfile({ allergies: allergies.trim() || null });
+      setUser(u); setAllergies(u.allergies || '');
+      toast.success('Allergies saved for your doctor-visit summary');
+    } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(''); }
   };
   const savePw = async (e) => {
     e.preventDefault();
@@ -58,6 +68,13 @@ export default function ProfilePage() {
     <>
       <PageHeader title="My profile" subtitle={`${user.email} · ${isAdmin ? 'Household admin' : 'Household member'}`} />
       <Card title="Your name"><form onSubmit={saveName} noValidate><Input label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} /><Button type="submit" loading={busy === 'name'}>Save name</Button></form></Card>
+      <Card title="Known allergies">
+        <p className="muted">Shown on the printable Doctor-visit summary so you don't forget anything at appointments.</p>
+        <form onSubmit={saveAllergies} noValidate>
+          <Textarea label="Medicine or other allergies (optional)" value={allergies} onChange={(e) => setAllergies(e.target.value)} maxLength={500} placeholder="e.g. Penicillin, sulfa drugs, ibuprofen" />
+          <Button type="submit" loading={busy === 'allergies'}>Save allergies</Button>
+        </form>
+      </Card>
       <Card title="Email reminders">
         <p className="muted">A short morning email with your new alerts: expired, expiring soon and running low. It goes to <strong>{user.email}</strong>, and nothing is sent on days with nothing new.</p>
         <div className="row">

@@ -14,5 +14,7 @@ export class User {
   @Column() householdId: string;
   /** Daily email digest of new alerts (see DigestService). On by default; each person can turn it off. */
   @Column({ default: true }) emailReminders: boolean;
+  /** Optional known allergies shown on the printable Doctor-visit summary. */
+  @Column({ type: 'text', nullable: true }) allergies: string | null;
   @CreateDateColumn() createdAt: Date;
 }

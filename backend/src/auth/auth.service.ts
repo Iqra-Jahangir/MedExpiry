@@ -20,7 +20,7 @@ export class AuthService {
     private audit: AuditService,
   ) {}
 
-  private publicUser(u: User) { return { id: u.id, name: u.name, email: u.email, role: u.role, householdId: u.householdId, emailReminders: u.emailReminders }; }
+  private publicUser(u: User) { return { id: u.id, name: u.name, email: u.email, role: u.role, householdId: u.householdId, emailReminders: u.emailReminders, allergies: u.allergies ?? null }; }
   private token(u: User) { return this.jwt.sign({ sub: u.id }); }
 
   async register(dto: RegisterDto) {

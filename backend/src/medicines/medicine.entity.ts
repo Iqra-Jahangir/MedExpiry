@@ -7,6 +7,7 @@ import { User } from '../users/user.entity';
 @Entity('medicines')
 @Check('"quantity" >= 0')
 @Check('"lowStockThreshold" >= 0')
+@Check('"useWithinDays" IS NULL OR "useWithinDays" >= 1')
 export class Medicine {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ length: 100 }) name: string;
@@ -14,6 +15,10 @@ export class Medicine {
   @Column({ length: 20, default: 'tablets' }) unit: string;
   @Column({ type: 'int', default: 5 }) lowStockThreshold: number;
   @Index() @Column({ type: 'date' }) expiryDate: string;
+  /** Optional date the bottle/tube/box was first opened. Used with useWithinDays for effective expiry. */
+  @Column({ type: 'date', nullable: true }) openedOn: string | null;
+  /** Optional shelf life in days after opening (e.g. 28 for eye drops or syrups). */
+  @Column({ type: 'int', nullable: true }) useWithinDays: number | null;
   @Column({ type: 'enum', enum: StorageType, default: StorageType.ROOM_TEMPERATURE }) storage: StorageType;
   @Column({ type: 'varchar', length: 60, nullable: true }) forWhom: string | null;
   @Column({ type: 'text', nullable: true }) notes: string | null;

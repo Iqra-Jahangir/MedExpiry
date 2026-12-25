@@ -17,6 +17,8 @@ export class CreateMedicineDto {
   @IsOptional() @Transform(trim) @IsString() @Length(1, 20) unit?: string;
   @IsOptional() @IsInt() @Min(0) @Max(100000) lowStockThreshold?: number;
   @Validate(RealDate) expiryDate: string;
+  @IsOptional() @Transform(emptyToNull) @Validate(RealDate) openedOn?: string | null;
+  @IsOptional() @Transform(emptyToNull) @IsInt({ message: 'Shelf life after opening must be a whole number of days' }) @Min(1, { message: 'Shelf life after opening must be at least 1 day' }) @Max(3650, { message: 'Shelf life after opening must be at most 3650 days' }) useWithinDays?: number | null;
   @IsOptional() @Transform(emptyToNull) @IsUUID() categoryId?: string | null;
   @IsOptional() @IsEnum(StorageType, { message: 'Storage must be one of ' + Object.values(StorageType).join(', ') }) storage?: StorageType;
   @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(60) forWhom?: string | null;
@@ -40,4 +42,8 @@ export class UseDoseDto {
 export class RefillDto {
   @Type(() => Number) @IsInt({ message: 'Amount must be a whole number' }) @Min(1) @Max(100000) amount: number;
   @IsOptional() @Validate(RealDate) expiryDate?: string;
+}
+export class MarkOpenedDto {
+  @IsOptional() @Transform(emptyToNull) @Validate(RealDate) openedOn?: string | null;
+  @IsOptional() @Transform(emptyToNull) @IsInt({ message: 'Shelf life after opening must be a whole number of days' }) @Min(1, { message: 'Shelf life after opening must be at least 1 day' }) @Max(3650, { message: 'Shelf life after opening must be at most 3650 days' }) useWithinDays?: number | null;
 }

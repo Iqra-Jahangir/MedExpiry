@@ -54,6 +54,7 @@ function UserMenu() {
         <div className="dropdown" onClick={() => setOpen(false)}>
           <div style={{ padding: '10px 14px' }}><b>{user.name}</b><br /><span className="small muted">{user.email} · {isAdmin ? 'Admin' : 'Member'}</span></div>
           <Link to="/profile">My profile</Link>
+          <Link to="/doctor-summary">Doctor summary</Link>
           {isAdmin && <Link to="/activity">Activity log</Link>}
           <button onClick={() => { logout(); nav('/login'); }}>Log out</button>
         </div>
@@ -66,7 +67,8 @@ export default function Layout() {
   const { isAdmin } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const items = isAdmin ? [...NAV, { to: '/activity', icon: '📜', label: 'Activity' }] : NAV;
+  const sideNav = [...NAV, { to: '/doctor-summary', icon: '🩺', label: 'Doctor visit' }];
+  const items = isAdmin ? [...sideNav, { to: '/activity', icon: '📜', label: 'Activity' }] : sideNav;
   const link = (n) => <NavLink key={n.to} to={n.to} end={n.end}><span className="ico" aria-hidden>{n.icon}</span>{n.label}</NavLink>;
   return (
     <div className="shell">

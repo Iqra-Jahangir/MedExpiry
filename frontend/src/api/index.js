@@ -28,6 +28,7 @@ export const medicineApi = {
   remove: (id) => d(client.delete(`/medicines/${id}`)),
   use: (id, body) => d(client.post(`/medicines/${id}/use`, body)),
   refill: (id, body) => d(client.post(`/medicines/${id}/refill`, body)),
+  markOpened: (id, body) => d(client.post(`/medicines/${id}/open`, body)),
   history: (id) => d(client.get(`/medicines/${id}/history`)),
   scan: (body) => d(client.post('/medicines/scan', body, { timeout: 60000 })),
   exportCsv: () => client.get('/medicines/export.csv', { responseType: 'blob' }).then((r) => r.data),

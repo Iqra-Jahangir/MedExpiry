@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysText, isRealDate, errorMessage } from './format';
+import { computeEffectiveExpiry, daysText, isRealDate, errorMessage } from './format';
 
 describe('format helpers', () => {
   it('describes days left in plain language', () => {
@@ -16,5 +16,14 @@ describe('format helpers', () => {
   it('shows server field errors and a network fallback', () => {
     expect(errorMessage({ response: { data: { message: 'Check fields.', errors: ['a', 'b'] } } })).toBe('Check fields. a. b.');
     expect(errorMessage({})).toMatch(/Cannot reach the server/);
+  });
+  it('computes effective expiry from opened date and shelf life', () => {
+    expect(computeEffectiveExpiry('2027-12-31', '2026-06-01', '28')).toEqual({
+      effectiveExpiryDate: '2026-06-29',
+      openedExpiryDate: '2026-06-29',
+      expiredDueToOpening: true,
+    });
+    expect(computeEffectiveExpiry('2026-06-15', '2026-06-01', '90').expiredDueToOpening).toBe(false);
+    expect(computeEffectiveExpiry('2027-12-31', '', '28').effectiveExpiryDate).toBe('2027-12-31');
   });
 });

@@ -57,7 +57,7 @@ export class HouseholdsService {
   }
 
   members(user: AuthUser) {
-    return this.users.find({ where: { householdId: user.householdId }, order: { createdAt: 'ASC' }, select: ['id', 'name', 'email', 'role', 'createdAt'] });
+    return this.users.find({ where: { householdId: user.householdId }, order: { createdAt: 'ASC' }, select: ['id', 'name', 'email', 'role', 'allergies', 'createdAt'] });
   }
 
   private async findMember(m: EntityManager, user: AuthUser, id: string) {

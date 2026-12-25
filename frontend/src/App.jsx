@@ -7,6 +7,7 @@ import AlertsPage from './pages/alerts/AlertsPage';
 import DashboardPage from './pages/alerts/DashboardPage';
 import InsightsPage from './pages/alerts/InsightsPage';
 import AuthPage from './pages/auth/AuthPage';
+import DoctorSummaryPage from './pages/household/DoctorSummaryPage';
 import HouseholdPage from './pages/household/HouseholdPage';
 import ProfilePage from './pages/household/ProfilePage';
 import InventoryPage from './pages/inventory/InventoryPage';
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="household" element={<HouseholdPage />} />
+          <Route path="doctor-summary" element={<DoctorSummaryPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route element={<AdminRoute />}><Route path="activity" element={<AuditLogPage />} /></Route>
         </Route>

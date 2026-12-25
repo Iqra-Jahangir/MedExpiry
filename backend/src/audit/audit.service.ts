@@ -51,4 +51,20 @@ export class AuditService {
   forMedicine(user: AuthUser, medicineId: string) {
     return this.repo.find({ where: { householdId: user.householdId, entityType: 'Medicine', entityId: medicineId } as FindOptionsWhere<AuditLog>, order: { createdAt: 'DESC' }, take: 100 });
   }
+
+  /** Sums MEDICINE_USE amounts per medicine ID over the last N days (UTC). */
+  async usageTotalsLastDays(householdId: string, days = 30, medicineId?: string): Promise<Map<string, number>> {
+    const since = new Date(Date.now() - days * 86400000);
+    const qb = this.repo.createQueryBuilder('a')
+      .select(['a.entityId', 'a.details'])
+      .where('a.householdId = :h AND a.action = :act AND a.createdAt >= :since', { h: householdId, act: AuditAction.MEDICINE_USE, since });
+    if (medicineId) qb.andWhere('a.entityId = :mid', { mid: medicineId });
+    const rows = await qb.getMany();
+    const totals = new Map<string, number>();
+    for (const r of rows) {
+      if (!r.entityId) continue;
+      totals.set(r.entityId, (totals.get(r.entityId) ?? 0) + Number(r.details?.amount ?? 0));
+    }
+    return totals;
+  }
 }

@@ -16,7 +16,7 @@ export const ACTION_LABEL = {
   HOUSEHOLD_CREATE: 'Created the household', HOUSEHOLD_UPDATE: 'Renamed the household', MEMBER_JOIN: 'Joined the household',
   MEMBER_REMOVE: 'Removed a member', MEMBER_ROLE_CHANGE: 'Changed a member role', INVITE_REGENERATE: 'Made a new invite code',
   MEDICINE_CREATE: 'Added medicine', MEDICINE_UPDATE: 'Edited medicine', MEDICINE_DELETE: 'Deleted medicine',
-  MEDICINE_USE: 'Used a dose', MEDICINE_REFILL: 'Refilled', CATEGORY_CREATE: 'Added category', CATEGORY_DELETE: 'Deleted category',
+  MEDICINE_USE: 'Used a dose', MEDICINE_REFILL: 'Refilled', MEDICINE_OPEN: 'Marked as opened', CATEGORY_CREATE: 'Added category', CATEGORY_DELETE: 'Deleted category',
   REMINDER_UPDATE: 'Changed reminder settings',
 };
 
@@ -51,3 +51,23 @@ export function isRealDate(v) {
   const d = new Date(v + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
+
+export function addDaysIso(dateStr, days) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Preview helper matching the backend effective-expiry rule. */
+export function computeEffectiveExpiry(expiryDate, openedOn, useWithinDays) {
+  const days = Number(useWithinDays);
+  if (isRealDate(openedOn || '') && Number.isInteger(days) && days >= 1) {
+    const openedExpiry = addDaysIso(openedOn, days);
+    if (!isRealDate(expiryDate || '') || openedExpiry < expiryDate) {
+      return { effectiveExpiryDate: openedExpiry, openedExpiryDate: openedExpiry, expiredDueToOpening: true };
+    }
+    return { effectiveExpiryDate: expiryDate, openedExpiryDate: openedExpiry, expiredDueToOpening: false };
+  }
+  return { effectiveExpiryDate: expiryDate || '', openedExpiryDate: null, expiredDueToOpening: false };
+}
+
+export const todayIso = () => new Date().toISOString().slice(0, 10);

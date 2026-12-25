@@ -1,7 +1,7 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 import { Role } from '../enums';
 
-export interface AuthUser { id: string; name: string; email: string; role: Role; householdId: string; emailReminders?: boolean }
+export interface AuthUser { id: string; name: string; email: string; role: Role; householdId: string; emailReminders?: boolean; allergies?: string | null }
 
 export const IS_PUBLIC = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC, true);
