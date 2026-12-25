@@ -11,6 +11,8 @@ import { User } from '../users/user.entity';
 export class Medicine {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ length: 100 }) name: string;
+  /** Generic/active ingredient (e.g. "paracetamol") used by the pre-dose safety checks. */
+  @Column({ type: 'varchar', length: 100, nullable: true }) activeIngredient: string | null;
   @Column({ type: 'int' }) quantity: number;
   @Column({ length: 20, default: 'tablets' }) unit: string;
   @Column({ type: 'int', default: 5 }) lowStockThreshold: number;

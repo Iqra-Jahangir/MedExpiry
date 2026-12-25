@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { NotificationsService } from '../alerts/notifications.service';
@@ -8,16 +8,18 @@ import { Category } from '../categories/category.entity';
 import { AuthUser } from '../common/decorators';
 import { AuditAction, NotificationType } from '../common/enums';
 import { computeStatus, daysUntil, toView } from '../common/medicine-status';
+import { csvRow } from '../common/csv';
 import { computeStockForecast, FORECAST_WINDOW_DAYS } from '../common/stock-forecast';
 import { CreateMedicineDto, MarkOpenedDto, MedicineQueryDto, RefillDto, UpdateMedicineDto, UseDoseDto } from './dto/medicine.dto';
 import { Medicine } from './medicine.entity';
+import { SafetyService } from './safety.service';
 
 @Injectable()
 export class MedicinesService {
   constructor(
     @InjectRepository(Medicine) private repo: Repository<Medicine>,
     @InjectDataSource() private ds: DataSource,
-    private audit: AuditService, private notifications: NotificationsService, private reminders: RemindersService,
+    private audit: AuditService, private notifications: NotificationsService, private reminders: RemindersService, private safety: SafetyService,
   ) {}
 
   private async assertCategory(m: EntityManager, user: AuthUser, categoryId?: string | null) {
@@ -33,7 +35,7 @@ export class MedicinesService {
   async list(user: AuthUser, q: MedicineQueryDto) {
     const lead = (await this.reminders.forHousehold(user.householdId)).expiryLeadDays;
     const qb = this.repo.createQueryBuilder('m').leftJoinAndSelect('m.category', 'c').where('m.householdId = :h', { h: user.householdId });
-    if (q.search) qb.andWhere('(m.name ILIKE :s OR m.forWhom ILIKE :s OR m.notes ILIKE :s)', { s: `%${q.search.replace(/[%_]/g, '\\$&')}%` });
+    if (q.search) qb.andWhere('(m.name ILIKE :s OR m.activeIngredient ILIKE :s OR m.forWhom ILIKE :s OR m.notes ILIKE :s)', { s: `%${q.search.replace(/[%_]/g, '\\$&')}%` });
     if (q.categoryId) qb.andWhere('m.categoryId = :c', { c: q.categoryId });
     if (q.storage) qb.andWhere('m.storage = :st', { st: q.storage });
     let items = (await qb.getMany()).map((m) => toView(m, lead));
@@ -61,7 +63,7 @@ export class MedicinesService {
     return this.ds.transaction(async (m) => {
       await this.assertCategory(m, user, dto.categoryId);
       const med = await m.save(Medicine, m.create(Medicine, { ...dto, householdId: user.householdId, createdById: user.id }));
-      await this.audit.log(m, user, AuditAction.MEDICINE_CREATE, { type: 'Medicine', id: med.id, label: med.name }, { quantity: med.quantity, expiryDate: med.expiryDate, openedOn: med.openedOn, useWithinDays: med.useWithinDays });
+      await this.audit.log(m, user, AuditAction.MEDICINE_CREATE, { type: 'Medicine', id: med.id, label: med.name }, { quantity: med.quantity, expiryDate: med.expiryDate, openedOn: med.openedOn, useWithinDays: med.useWithinDays, activeIngredient: med.activeIngredient });
       return med;
     });
   }
@@ -90,12 +92,42 @@ export class MedicinesService {
     });
   }
 
+  /** Pre-dose safety warnings for the warning dialog; records nothing. */
+  async safetyCheck(user: AuthUser, id: string, personId?: string) {
+    const med = await this.repo.findOne({ where: { id, householdId: user.householdId } });
+    if (!med) throw new NotFoundException('Medicine not found');
+    return this.safety.check(user, med, personId);
+  }
+
   /**
-   * The main multi-entity workflow. In ONE transaction: lock the medicine row, decrease stock,
-   * write an audit entry and - when stock crosses the low-stock line - notify every household member.
+   * The main multi-entity workflow. Safety warnings are checked FIRST (outside
+   * the transaction, so no row lock is held during the openFDA lookup): if there
+   * are warnings and the person has not confirmed them, nothing is recorded and
+   * a 409 carries the warnings back for the dialog. Then, in ONE transaction:
+   * lock the medicine row, decrease stock, write an audit entry (including any
+   * confirmed warnings) and - when stock crosses the low-stock line - notify
+   * every household member.
    */
-  useDose(user: AuthUser, id: string, dto: UseDoseDto) {
+  async useDose(user: AuthUser, id: string, dto: UseDoseDto, opts: { courseId?: string } = {}) {
     const amount = dto.amount ?? 1;
+    const existing = await this.repo.findOne({ where: { id, householdId: user.householdId } });
+    if (!existing) throw new NotFoundException('Medicine not found');
+    const st0 = computeStatus(existing, 0);
+    if (st0.isExpired && !dto.allowExpired) {
+      const why = st0.expiredDueToOpening ? ` (shelf life after opening)` : '';
+      throw new BadRequestException(`${existing.name} expired on ${st0.effectiveExpiryDate}${why}. Do not use expired medicine - discard it safely.`);
+    }
+    const safety = await this.safety.check(user, existing, dto.personId);
+    if (safety.warnings.length && !dto.confirmWarnings) {
+      throw new ConflictException({
+        message: 'Safety warnings need your confirmation before this dose is recorded.',
+        code: 'SAFETY_WARNINGS',
+        warnings: safety.warnings,
+        source: safety.source,
+        disclaimer: safety.disclaimer,
+        person: safety.person,
+      });
+    }
     return this.ds.transaction(async (m) => {
       const med = await this.load(m, user, id, true);
       const st = computeStatus(med, 0);
@@ -107,7 +139,14 @@ export class MedicinesService {
       const before = med.quantity;
       med.quantity = before - amount;
       await m.save(Medicine, med);
-      await this.audit.log(m, user, AuditAction.MEDICINE_USE, { type: 'Medicine', id, label: med.name }, { amount, before, after: med.quantity, note: dto.note });
+      await this.audit.log(m, user, AuditAction.MEDICINE_USE, { type: 'Medicine', id, label: med.name }, {
+        amount, before, after: med.quantity, note: dto.note,
+        personId: safety.person.id, personName: safety.person.name,
+        ...(opts.courseId ? { courseId: opts.courseId } : {}),
+        ...(safety.warnings.length
+          ? { safetyWarningsConfirmed: safety.warnings, safetySource: safety.source }
+          : { safetyWarningsConfirmed: [] }),
+      });
       let lowStockAlert = false;
       const settings = await this.reminders.forHousehold(user.householdId, m);
       if (settings.refillAlertsOn && before > med.lowStockThreshold && med.quantity <= med.lowStockThreshold) {
@@ -117,7 +156,7 @@ export class MedicinesService {
         }]);
         lowStockAlert = created > 0;
       }
-      return { id, name: med.name, before, after: med.quantity, unit: med.unit, lowStockAlert };
+      return { id, name: med.name, before, after: med.quantity, unit: med.unit, lowStockAlert, safetyWarnings: safety.warnings, person: safety.person };
     });
   }
 
@@ -163,8 +202,7 @@ export class MedicinesService {
 
   async exportCsv(user: AuthUser) {
     const rows = await this.list(user, {});
-    const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /^[=+\-@]/.test(s) ? `"'${s.replace(/"/g, '""')}"` : /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const head = ['Name', 'Category', 'Quantity', 'Unit', 'Low-stock at', 'Expiry date', 'Opened on', 'Use within (days)', 'Effective expiry', 'Days left', 'Status', 'Storage', 'For', 'Notes'];
-    return [head.join(','), ...rows.map((r) => [r.name, r.category?.name, r.quantity, r.unit, r.lowStockThreshold, r.expiryDate, r.openedOn, r.useWithinDays, r.effectiveExpiryDate, r.daysLeft, r.status, r.storage, r.forWhom, r.notes].map(esc).join(','))].join('\n');
+    const head = ['Name', 'Active ingredient', 'Category', 'Quantity', 'Unit', 'Low-stock at', 'Expiry date', 'Opened on', 'Use within (days)', 'Effective expiry', 'Days left', 'Status', 'Storage', 'For', 'Notes'];
+    return [csvRow(head), ...rows.map((r) => csvRow([r.name, r.activeIngredient, r.category?.name, r.quantity, r.unit, r.lowStockThreshold, r.expiryDate, r.openedOn, r.useWithinDays, r.effectiveExpiryDate, r.daysLeft, r.status, r.storage, r.forWhom, r.notes]))].join('\n');
   }
 }

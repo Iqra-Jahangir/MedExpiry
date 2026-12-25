@@ -7,7 +7,7 @@ import useFetch from '../../hooks/useFetch';
 import ScanBox from '../../components/ScanBox';
 import { STORAGE, computeEffectiveExpiry, errorMessage, formatDate, isRealDate, todayIso } from '../../utils/format';
 
-const EMPTY = { name: '', quantity: '', unit: 'tablets', lowStockThreshold: '5', expiryDate: '', openedOn: '', useWithinDays: '', categoryId: '', storage: 'ROOM_TEMPERATURE', forWhom: '', notes: '' };
+const EMPTY = { name: '', activeIngredient: '', quantity: '', unit: 'tablets', lowStockThreshold: '5', expiryDate: '', openedOn: '', useWithinDays: '', categoryId: '', storage: 'ROOM_TEMPERATURE', forWhom: '', notes: '' };
 const UNITS = ['tablets', 'capsules', 'ml', 'bottle', 'tube', 'sachets', 'drops', 'patches', 'pieces'];
 
 /** One form used for BOTH "Add medicine" and "Edit medicine" (edit when the URL has an :id). */
@@ -26,14 +26,14 @@ export default function MedicineFormPage() {
 
   useEffect(() => {
     if (!editing) return;
-    medicineApi.get(id).then((m) => setForm({ name: m.name, quantity: String(m.quantity), unit: m.unit, lowStockThreshold: String(m.lowStockThreshold), expiryDate: m.expiryDate, openedOn: m.openedOn || '', useWithinDays: m.useWithinDays != null ? String(m.useWithinDays) : '', categoryId: m.categoryId || '', storage: m.storage, forWhom: m.forWhom || '', notes: m.notes || '' }))
+    medicineApi.get(id).then((m) => setForm({ name: m.name, activeIngredient: m.activeIngredient || '', quantity: String(m.quantity), unit: m.unit, lowStockThreshold: String(m.lowStockThreshold), expiryDate: m.expiryDate, openedOn: m.openedOn || '', useWithinDays: m.useWithinDays != null ? String(m.useWithinDays) : '', categoryId: m.categoryId || '', storage: m.storage, forWhom: m.forWhom || '', notes: m.notes || '' }))
       .catch((e) => setApiError(errorMessage(e))).finally(() => setLoading(false));
   }, [id, editing]);
 
   const set = (k) => (e) => { setForm({ ...form, [k]: e.target.value }); setScanned((s) => ({ ...s, [k]: false })); };
   const applyScan = (r) => {
     const next = {};
-    for (const k of ['name', 'expiryDate', 'unit']) if (r[k]) next[k] = r[k];
+    for (const k of ['name', 'activeIngredient', 'expiryDate', 'unit']) if (r[k]) next[k] = r[k];
     if (r.quantity != null) next.quantity = String(r.quantity);
     setForm((f) => ({ ...f, ...next }));
     setScanned((s) => ({ ...s, ...Object.fromEntries(Object.keys(next).map((k) => [k, true])) }));
@@ -62,7 +62,7 @@ export default function MedicineFormPage() {
     setErrors(e); setApiError('');
     if (Object.keys(e).length) return;
     const body = {
-      name: form.name.trim(), quantity: Number(form.quantity), unit: form.unit,
+      name: form.name.trim(), activeIngredient: form.activeIngredient.trim() || null, quantity: Number(form.quantity), unit: form.unit,
       lowStockThreshold: Number(form.lowStockThreshold), expiryDate: form.expiryDate,
       openedOn: form.openedOn || null,
       useWithinDays: form.useWithinDays ? Number(form.useWithinDays) : null,
@@ -88,6 +88,7 @@ export default function MedicineFormPage() {
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             <Input label="Medicine name *" value={form.name} onChange={set('name')} error={errors.name} hint={chk('name')} maxLength={100} placeholder="e.g. Paracetamol 500mg" />
+            <Input label="Active ingredient (optional)" value={form.activeIngredient} onChange={set('activeIngredient')} hint={chk('activeIngredient', 'Generic name, e.g. paracetamol - used for allergy & interaction warnings')} maxLength={100} placeholder="e.g. paracetamol" />
             <Input label="Expiry date *" type="date" value={form.expiryDate} onChange={set('expiryDate')} error={errors.expiryDate} hint={chk('expiryDate', 'Printed on the box or bottle')} />
             <Input label="How many do you have? *" inputMode="numeric" value={form.quantity} onChange={set('quantity')} error={errors.quantity} hint={chk('quantity')} />
             <Select label="Unit" value={form.unit} onChange={set('unit')} hint={chk('unit')}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select>

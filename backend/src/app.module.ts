@@ -7,6 +7,7 @@ import { AlertsModule } from './alerts/alerts.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { CoursesModule } from './courses/courses.module';
 import { MailModule } from './mail/mail.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -28,7 +29,7 @@ import { UsersModule } from './users/users.module';
         dropSchema: c.get('DB_DROP_SCHEMA') === 'true',
       }),
     }),
-    MailModule, AuditModule, AuthModule, UsersModule, HouseholdsModule, CategoriesModule, MedicinesModule, AlertsModule,
+    MailModule, AuditModule, AuthModule, UsersModule, HouseholdsModule, CategoriesModule, MedicinesModule, CoursesModule, AlertsModule,
   ],
   // Everything is protected by default; @Public() opts a route out and @Roles() restricts by role.
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RolesGuard }],

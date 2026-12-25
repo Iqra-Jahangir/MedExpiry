@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "MedExpiry API - 16 tests",
+    "name": "MedExpiry API - 20 tests",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Run top to bottom (Collection Runner). Needs the API on {{baseUrl}} with a migrated database. Creates its own unique users each run."
   },
@@ -31,6 +31,22 @@
     },
     {
       "key": "futureDate",
+      "value": ""
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    },
+    {
+      "key": "todayDate",
+      "value": ""
+    },
+    {
+      "key": "courseEndDate",
       "value": ""
     }
   ],
@@ -157,7 +173,8 @@
             "exec": [
               "pm.test('201 Created', () => pm.response.to.have.status(201));",
               "pm.test('joined as MEMBER', () => pm.expect(pm.response.json().user.role).to.eql('MEMBER'));",
-              "pm.collectionVariables.set('memberToken', pm.response.json().accessToken);"
+              "pm.collectionVariables.set('memberToken', pm.response.json().accessToken);",
+              "pm.collectionVariables.set('memberId', pm.response.json().user.id);"
             ]
           }
         }
@@ -332,7 +349,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Paracetamol 500mg\",\n  \"quantity\": 6,\n  \"unit\": \"tablets\",\n  \"lowStockThreshold\": 5,\n  \"expiryDate\": \"{{futureDate}}\",\n  \"storage\": \"ROOM_TEMPERATURE\"\n}"
+          "raw": "{\n  \"name\": \"Paracetamol 500mg\",\n  \"activeIngredient\": \"paracetamol\",\n  \"quantity\": 6,\n  \"unit\": \"tablets\",\n  \"lowStockThreshold\": 5,\n  \"expiryDate\": \"{{futureDate}}\",\n  \"storage\": \"ROOM_TEMPERATURE\"\n}"
         }
       },
       "event": [
@@ -593,7 +610,182 @@
       ]
     },
     {
-      "name": "15 Admin deletes medicine (200)",
+      "name": "15 Safety check before a dose (200)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{memberToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/medicines/{{medId}}/safety-check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "medicines",
+            "{{medId}}",
+            "safety-check"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"personId\": \"{{memberId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('returns warnings array + source + disclaimer', () => { const j = pm.response.json(); pm.expect(j.warnings).to.be.an('array'); pm.expect(j.source).to.include('openFDA'); pm.expect(j.disclaimer).to.include('not medical advice'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Create dose course (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"medicineId\": \"{{medId}}\",\n  \"personId\": \"{{memberId}}\",\n  \"doseAmount\": 1,\n  \"timesPerDay\": 3,\n  \"startDate\": \"{{todayDate}}\",\n  \"endDate\": \"{{courseEndDate}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('todayDate', new Date().toISOString().slice(0,10));",
+              "pm.collectionVariables.set('courseEndDate', new Date(Date.now() + 6*864e5).toISOString().slice(0,10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('7 days x 3 = 21 scheduled doses', () => pm.expect(pm.response.json().adherence.totalSlots).to.eql(21));",
+              "pm.collectionVariables.set('courseId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Taken button records a course dose (200)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{memberToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses/{{courseId}}/taken",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses",
+            "{{courseId}}",
+            "taken"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirmWarnings\": true\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('adherence counts the taken dose', () => pm.expect(pm.response.json().course.adherence.takenSlots).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 List courses with adherence (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{memberToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "courses"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('one course with adherence', () => { const j = pm.response.json(); pm.expect(j).to.have.lengthOf(1); pm.expect(j[0].adherence).to.have.property('missedSlots'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Admin deletes medicine (200)",
       "request": {
         "method": "DELETE",
         "header": [
@@ -630,7 +822,7 @@
       ]
     },
     {
-      "name": "16 Deleted medicine is gone (404)",
+      "name": "20 Deleted medicine is gone (404)",
       "request": {
         "method": "GET",
         "header": [

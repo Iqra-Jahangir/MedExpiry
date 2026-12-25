@@ -16,7 +16,7 @@ export const ACTION_LABEL = {
   HOUSEHOLD_CREATE: 'Created the household', HOUSEHOLD_UPDATE: 'Renamed the household', MEMBER_JOIN: 'Joined the household',
   MEMBER_REMOVE: 'Removed a member', MEMBER_ROLE_CHANGE: 'Changed a member role', INVITE_REGENERATE: 'Made a new invite code',
   MEDICINE_CREATE: 'Added medicine', MEDICINE_UPDATE: 'Edited medicine', MEDICINE_DELETE: 'Deleted medicine',
-  MEDICINE_USE: 'Used a dose', MEDICINE_REFILL: 'Refilled', MEDICINE_OPEN: 'Marked as opened', CATEGORY_CREATE: 'Added category', CATEGORY_DELETE: 'Deleted category',
+  MEDICINE_USE: 'Used a dose', COURSE_CREATE: 'Started a dose course', COURSE_DELETE: 'Deleted a dose course', MEDICINE_REFILL: 'Refilled', MEDICINE_OPEN: 'Marked as opened', CATEGORY_CREATE: 'Added category', CATEGORY_DELETE: 'Deleted category',
   REMINDER_UPDATE: 'Changed reminder settings',
 };
 

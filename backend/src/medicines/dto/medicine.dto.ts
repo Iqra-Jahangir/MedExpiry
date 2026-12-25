@@ -13,6 +13,7 @@ const emptyToNull = ({ value }: { value: any }) => (value === '' ? null : value)
 
 export class CreateMedicineDto {
   @Transform(trim) @IsString() @Length(1, 100, { message: 'Name is required (max 100 characters)' }) name: string;
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value)) @IsString() @MaxLength(100) activeIngredient?: string | null;
   @IsInt({ message: 'Quantity must be a whole number' }) @Min(0) @Max(100000) quantity: number;
   @IsOptional() @Transform(trim) @IsString() @Length(1, 20) unit?: string;
   @IsOptional() @IsInt() @Min(0) @Max(100000) lowStockThreshold?: number;
@@ -38,6 +39,13 @@ export class UseDoseDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) amount?: number;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) note?: string;
   @IsOptional() @IsBoolean() allowExpired?: boolean;
+  /** Who is taking the dose (defaults to the signed-in person); used by the safety checks. */
+  @IsOptional() @IsUUID() personId?: string;
+  /** Set after the person has seen the safety warnings and chosen to continue anyway. */
+  @IsOptional() @IsBoolean() confirmWarnings?: boolean;
+}
+export class SafetyCheckDto {
+  @IsOptional() @IsUUID() personId?: string;
 }
 export class RefillDto {
   @Type(() => Number) @IsInt({ message: 'Amount must be a whole number' }) @Min(1) @Max(100000) amount: number;

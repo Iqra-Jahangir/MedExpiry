@@ -27,11 +27,19 @@ export const medicineApi = {
   update: (id, body) => d(client.patch(`/medicines/${id}`, body)),
   remove: (id) => d(client.delete(`/medicines/${id}`)),
   use: (id, body) => d(client.post(`/medicines/${id}/use`, body)),
+  safetyCheck: (id, body) => d(client.post(`/medicines/${id}/safety-check`, body)),
   refill: (id, body) => d(client.post(`/medicines/${id}/refill`, body)),
   markOpened: (id, body) => d(client.post(`/medicines/${id}/open`, body)),
   history: (id) => d(client.get(`/medicines/${id}/history`)),
   scan: (body) => d(client.post('/medicines/scan', body, { timeout: 60000 })),
   exportCsv: () => client.get('/medicines/export.csv', { responseType: 'blob' }).then((r) => r.data),
+};
+export const courseApi = {
+  list: () => d(client.get('/courses')),
+  get: (id) => d(client.get(`/courses/${id}`)),
+  create: (body) => d(client.post('/courses', body)),
+  taken: (id, body) => d(client.post(`/courses/${id}/taken`, body)),
+  remove: (id) => d(client.delete(`/courses/${id}`)),
 };
 export const categoryApi = {
   list: () => d(client.get('/categories')),

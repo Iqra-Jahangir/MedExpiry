@@ -7,17 +7,21 @@ const okFetch = (text: string) => jest.fn().mockResolvedValue({ ok: true, json: 
 describe('parseModelJson (never trust the model blindly)', () => {
   it('accepts a clean answer', () => {
     expect(parseModelJson('{"name":"BioGaia ProTectis","expiryDate":"2028-03-31","quantity":10,"unit":"tablets"}'))
-      .toEqual({ name: 'BioGaia ProTectis', expiryDate: '2028-03-31', quantity: 10, unit: 'tablets' });
+      .toEqual({ name: 'BioGaia ProTectis', activeIngredient: null, expiryDate: '2028-03-31', quantity: 10, unit: 'tablets' });
   });
   it('copes with code fences and chatter around the JSON', () => {
     expect(parseModelJson('Sure!\n```json\n{"name":"X","expiryDate":null,"quantity":null,"unit":null}\n```').name).toBe('X');
   });
   it('drops impossible dates, bad units and bad quantities instead of passing them on', () => {
-    expect(parseModelJson('{"name":"X","expiryDate":"2027-02-31","quantity":-3,"unit":"gallons"}')).toEqual({ name: 'X', expiryDate: null, quantity: null, unit: null });
+    expect(parseModelJson('{"name":"X","expiryDate":"2027-02-31","quantity":-3,"unit":"gallons"}')).toEqual({ name: 'X', activeIngredient: null, expiryDate: null, quantity: null, unit: null });
     expect(parseModelJson('{"expiryDate":"1999-01-01","quantity":2.5}')).toMatchObject({ expiryDate: null, quantity: null });
   });
+  it('accepts a clean active ingredient and drops a suspicious one', () => {
+    expect(parseModelJson('{"name":"Panadol","activeIngredient":"Paracetamol"}').activeIngredient).toBe('paracetamol');
+    expect(parseModelJson('{"name":"X","activeIngredient":"<script>"}').activeIngredient).toBeNull();
+  });
   it('returns all-null for garbage', () => {
-    expect(parseModelJson('I cannot read this')).toEqual({ name: null, expiryDate: null, quantity: null, unit: null });
+    expect(parseModelJson('I cannot read this')).toEqual({ name: null, activeIngredient: null, expiryDate: null, quantity: null, unit: null });
   });
 });
 
@@ -31,7 +35,7 @@ describe('ScanService', () => {
     const f = okFetch('{"name":"Panadol 500mg","expiryDate":"2027-08-31","quantity":20,"unit":"tablets"}');
     (global as any).fetch = f;
     const r = await new ScanService(cfg({ GEMINI_API_KEY: 'k' })).scan('u1', 'QUJD', 'image/jpeg');
-    expect(r).toEqual({ name: 'Panadol 500mg', expiryDate: '2027-08-31', quantity: 20, unit: 'tablets' });
+    expect(r).toEqual({ name: 'Panadol 500mg', activeIngredient: null, expiryDate: '2027-08-31', quantity: 20, unit: 'tablets' });
     const [, init] = f.mock.calls[0];
     expect(f.mock.calls[0][0]).toContain('gemini-flash-latest:generateContent');
     expect(f.mock.calls[0][0]).not.toContain('key='); // key travels in a header only

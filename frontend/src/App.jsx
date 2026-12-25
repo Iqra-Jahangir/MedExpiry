@@ -13,6 +13,7 @@ import ProfilePage from './pages/household/ProfilePage';
 import InventoryPage from './pages/inventory/InventoryPage';
 import MedicineDetailsPage from './pages/inventory/MedicineDetailsPage';
 import MedicineFormPage from './pages/inventory/MedicineFormPage';
+import CoursesPage from './pages/inventory/CoursesPage';
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="medicines/new" element={<MedicineFormPage />} />
           <Route path="medicines/:id" element={<MedicineDetailsPage />} />
           <Route path="medicines/:id/edit" element={<MedicineFormPage />} />
+          <Route path="courses" element={<CoursesPage />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="household" element={<HouseholdPage />} />

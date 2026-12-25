@@ -15,7 +15,7 @@ async function prepare(file) {
 }
 
 /**
- * "Snap to add": photo of the box/strip -> backend vision model -> onResult({ name, expiryDate, quantity, unit }).
+ * "Snap to add": photo of the box/strip -> backend vision model -> onResult({ name, activeIngredient, expiryDate, quantity, unit }).
  * Nothing is saved here: the parent form is only pre-filled and the person must review it.
  */
 export default function ScanBox({ onResult }) {
@@ -88,7 +88,7 @@ export default function ScanBox({ onResult }) {
   const nothing = state === 'done' && found && !Object.keys(found).length;
   return (
     <Card title="📷 Snap to add">
-      <p className="muted small" style={{ marginTop: 0 }}>Take a photo of the box or strip. We read the name, expiry and amount for you to confirm. The photo is sent to Google Gemini only to read it, and this app does not keep it. Don't scan anything with a person's name on it, such as a pharmacy label.</p>
+      <p className="muted small" style={{ marginTop: 0 }}>Take a photo of the box or strip. We read the name, active ingredient, expiry and amount for you to confirm. The photo is sent to Google Gemini only to read it, and this app does not keep it. Don't scan anything with a person's name on it, such as a pharmacy label.</p>
       <input ref={uploadRef} type="file" accept="image/*" onChange={handleFile} hidden />
       <input ref={phoneRef} type="file" accept="image/*" capture="environment" onChange={handleFile} hidden />
       <div className="row">

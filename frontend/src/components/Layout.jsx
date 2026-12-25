@@ -67,7 +67,7 @@ export default function Layout() {
   const { isAdmin } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const sideNav = [...NAV, { to: '/doctor-summary', icon: '🩺', label: 'Doctor visit' }];
+  const sideNav = [...NAV, { to: '/courses', icon: '⏰', label: 'Dose courses' }, { to: '/doctor-summary', icon: '🩺', label: 'Doctor visit' }];
   const items = isAdmin ? [...sideNav, { to: '/activity', icon: '📜', label: 'Activity' }] : sideNav;
   const link = (n) => <NavLink key={n.to} to={n.to} end={n.end}><span className="ico" aria-hidden>{n.icon}</span>{n.label}</NavLink>;
   return (

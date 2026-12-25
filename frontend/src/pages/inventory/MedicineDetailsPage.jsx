@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { medicineApi } from '../../api';
-import { Alert, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, SkeletonList, StatusBadge, Table, Tabs } from '../../components/ui';
+import { householdApi, medicineApi } from '../../api';
+import { Alert, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, Select, SkeletonList, StatusBadge, Table, Tabs } from '../../components/ui';
+import SafetyWarningDialog, { safetyWarningsFrom } from '../../components/SafetyWarnings';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import useFetch from '../../hooks/useFetch';
@@ -11,7 +12,7 @@ import { ACTION_LABEL, STORAGE, computeEffectiveExpiry, daysText, errorMessage, 
 export function describeEntry(e) {
   const d = e.details || {};
   switch (e.action) {
-    case 'MEDICINE_USE': return `Used ${d.amount} (${d.before} → ${d.after})${d.note ? ` · "${d.note}"` : ''}`;
+    case 'MEDICINE_USE': return `Used ${d.amount} (${d.before} → ${d.after})${d.personName ? ` · for ${d.personName}` : ''}${d.courseId ? ' · course dose' : ''}${d.safetyWarningsConfirmed?.length ? ` · ⚠ confirmed after warning (${d.safetyWarningsConfirmed.map((w) => w.type).join(', ')})` : ''}${d.note ? ` · "${d.note}"` : ''}`;
     case 'MEDICINE_REFILL': return `Added ${d.amount} (${d.before} → ${d.after})${d.newExpiryDate ? ` · new expiry ${formatDate(d.newExpiryDate)}` : ''}`;
     case 'MEDICINE_OPEN': return `Opened on ${formatDate(d.openedOn)}${d.useWithinDays ? ` · use within ${d.useWithinDays} days` : ''}${d.effectiveExpiryDate ? ` · effective expiry ${formatDate(d.effectiveExpiryDate)}` : ''}`;
     case 'MEDICINE_CREATE': return `Started with ${d.quantity}, expires ${formatDate(d.expiryDate)}`;
@@ -23,28 +24,45 @@ export function describeEntry(e) {
 
 function DoseModal({ med, onClose, onDone }) {
   const toast = useToast();
+  const { user } = useAuth();
+  const members = useFetch(() => householdApi.members());
   const [amount, setAmount] = useState('1');
   const [note, setNote] = useState('');
+  const [personId, setPersonId] = useState(user.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const go = async (allowExpired = false) => {
+  const [safety, setSafety] = useState(null);
+  const go = async (allowExpired = false, confirmWarnings = false) => {
     if (!/^[1-9]\d*$/.test(amount)) return setError('Enter a whole number of 1 or more');
     setBusy(true); setError('');
     try {
-      const r = await medicineApi.use(med.id, { amount: Number(amount), note: note.trim() || undefined, allowExpired });
+      const r = await medicineApi.use(med.id, { amount: Number(amount), note: note.trim() || undefined, allowExpired, personId, confirmWarnings });
+      setSafety(null);
       toast.success(`Recorded. ${r.after} ${r.unit} left.`);
       if (r.lowStockAlert) toast.info('Running low - everyone in the household was notified.');
       onDone(); onClose();
-    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    } catch (e) {
+      const payload = safetyWarningsFrom(e);
+      if (payload) setSafety(payload); else setError(errorMessage(e));
+    } finally { setBusy(false); }
   };
   return (
     <Modal title={`Use ${med.name}`} onClose={onClose}>
       {med.isExpired && <Alert type="warning">This medicine expired {Math.abs(med.daysLeft)} day(s) ago. It is safer to discard it.</Alert>}
       {error && <Alert type="error">{error}</Alert>}
+      <Select label="Who is taking it?" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+        {(members.data || [{ id: user.id, name: user.name }]).map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === user.id ? ' (me)' : ''}</option>)}
+      </Select>
       <Input label={`How many ${med.unit}?`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`${med.quantity} ${med.unit} left`} />
       <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. headache" />
+      <p className="small muted">
+        {med.activeIngredient
+          ? <>Before recording, we check {med.activeIngredient} against the person's recorded allergies, anything with the same ingredient taken in the last 24 hours, and known interactions (data source: openFDA drug labels). This is a reminder only, not medical advice.</>
+          : <>No active ingredient is recorded for this medicine, so allergy and interaction checks cannot run for it. Add it via Edit to enable the checks. This is a reminder only, not medical advice.</>}
+      </p>
       <div className="modal-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button>
         {med.isExpired ? <Button variant="danger" loading={busy} onClick={() => go(true)}>Use anyway</Button> : <Button loading={busy} onClick={() => go()}>Record use</Button>}</div>
+      {safety && <SafetyWarningDialog payload={safety} busy={busy} onCancel={() => setSafety(null)} onConfirm={() => go(med.isExpired, true)} />}
     </Modal>
   );
 }
@@ -161,6 +179,7 @@ export default function MedicineDetailsPage() {
                 <div className="small muted" style={{ fontWeight: 400 }}>{m.forecast.dailyUsage} {m.unit}/day · est. {formatDate(m.forecast.runOutDate)}</div></>
             ) : <span className="muted" style={{ fontWeight: 400 }}>Not enough usage history yet</span>}
           </dd></div>
+          <div><dt>Active ingredient</dt><dd>{m.activeIngredient || <span className="muted" style={{ fontWeight: 400 }}>Not recorded - safety checks cannot run</span>}</dd></div>
           <div><dt>Category</dt><dd>{m.category?.name || 'None'}</dd></div>
           <div><dt>Storage</dt><dd>{STORAGE[m.storage]?.icon} {STORAGE[m.storage]?.label}</dd></div>
           <div><dt>For</dt><dd>{m.forWhom || '–'}</dd></div>

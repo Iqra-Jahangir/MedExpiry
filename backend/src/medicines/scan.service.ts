@@ -2,7 +2,7 @@ import { BadGatewayException, HttpException, HttpStatus, Injectable, Logger, Ser
 import { ConfigService } from '@nestjs/config';
 
 export const SCAN_UNITS = ['tablets', 'capsules', 'ml', 'bottle', 'tube', 'sachets', 'drops', 'patches', 'pieces'];
-export interface ScanResult { name: string | null; expiryDate: string | null; quantity: number | null; unit: string | null }
+export interface ScanResult { name: string | null; activeIngredient: string | null; expiryDate: string | null; quantity: number | null; unit: string | null }
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-flash-latest'; // Google's alias for the newest Flash model; override with GEMINI_MODEL
@@ -11,9 +11,10 @@ const MAX_SCANS_PER_HOUR = 20; // protects the free-tier quota: one household me
 
 const PROMPT = `You read photos of medicine packaging (boxes, strips, bottles) for a home medicine-cabinet app.
 Return ONLY a JSON object, no other text, with exactly these keys:
-{"name": string|null, "expiryDate": string|null, "quantity": number|null, "unit": string|null}
+{"name": string|null, "activeIngredient": string|null, "expiryDate": string|null, "quantity": number|null, "unit": string|null}
 
 Rules:
+- activeIngredient: the generic/active ingredient printed on the pack (e.g. "paracetamol", "amoxicillin"), without strength. Null if not printed.
 - name: brand name plus strength if printed (e.g. "Panadol 500mg", "BioGaia ProTectis"). Not the manufacturer slogan or the flavour.
 - expiryDate: the EXPIRY date only (labelled EXP / Expiry / Use by). NEVER the manufacturing date (MFG / Mfd). Format YYYY-MM-DD. If only month and year are printed, use the LAST day of that month. Two-digit years are 20xx.
 - quantity: how many units are in the pack (e.g. "10 tablets" -> 10), as an integer.
@@ -22,12 +23,13 @@ Rules:
 
 /** Validates what the model said: we never trust it blindly because the result pre-fills a medical record. */
 export function parseModelJson(text: string): ScanResult {
-  const empty: ScanResult = { name: null, expiryDate: null, quantity: null, unit: null };
+  const empty: ScanResult = { name: null, activeIngredient: null, expiryDate: null, quantity: null, unit: null };
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return empty;
   let raw: any;
   try { raw = JSON.parse(text.slice(start, end + 1)); } catch { return empty; }
   const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 100) : null;
+  const activeIngredient = typeof raw.activeIngredient === 'string' && /^[a-zA-Z][a-zA-Z \-]{1,98}$/.test(raw.activeIngredient.trim()) ? raw.activeIngredient.trim().toLowerCase() : null;
   let expiryDate: string | null = null;
   if (typeof raw.expiryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiryDate)) {
     const d = new Date(raw.expiryDate + 'T00:00:00Z');
@@ -37,7 +39,7 @@ export function parseModelJson(text: string): ScanResult {
   const q = Number(raw.quantity);
   const quantity = Number.isInteger(q) && q >= 0 && q <= 9999 && raw.quantity !== null ? q : null;
   const unit = typeof raw.unit === 'string' && SCAN_UNITS.includes(raw.unit.toLowerCase()) ? raw.unit.toLowerCase() : null;
-  return { name, expiryDate, quantity, unit };
+  return { name, activeIngredient, expiryDate, quantity, unit };
 }
 
 @Injectable()

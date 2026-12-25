@@ -22,18 +22,18 @@ npm run dev                     # http://localhost:5173  (proxies /api to the ba
 
 Demo logins (from the seed): **admin@medexpiry.test / Admin@123** and **member@medexpiry.test / Member@123** (invite code `DEMO42`).
 
-Tests: `cd backend && npm test` (45 backend tests: end-to-end API tests against real PostgreSQL, scan-service and reminder-email tests; needs a `medexpiry_test` database) ·
-`cd frontend && npm test` · Postman: import `postman/MedExpiry.postman_collection.json` and run it (16 requests, 28 assertions).
+Tests: `cd backend && npm test` (77 backend tests: end-to-end API tests against real PostgreSQL, scan-service, reminder-email, dose-schedule/adherence and safety-check tests with a mocked drug API; needs a `medexpiry_test` database) ·
+`cd frontend && npm test` (4 tests) · Postman: import `postman/MedExpiry.postman_collection.json` and run it (20 requests, 40 assertions).
 
 ## Who owns what (each member = one vertical slice: database → API → screens)
 
 | | Member 1 - Auth & Household | Member 2 - Inventory & Audit | Member 3 - Alerts & Insights |
 |---|---|---|---|
-| **Backend** | `auth/`, `users/`, `households/`, `common/guards`, `common/decorators` | `medicines/`, `categories/`, `audit/` | `alerts/` (alerts, notifications, reminders, analytics, daily job) |
-| **Frontend** | `pages/auth`, `pages/household`, `context/AuthContext`, `routes/guards` | `pages/inventory`, `pages/admin/AuditLogPage` | `pages/alerts` (Dashboard, Alerts, Insights) |
-| **Entities** | User, Household | Medicine, Category, AuditLog | Notification, ReminderSetting |
-| **Screens** | Login/Register, Household & members, Profile | Medicines, Add/Edit form, Details + history, Activity log (admin) | Dashboard, Alerts (5 tabs), Insights & reminders |
-| **Endpoints** | 11 | 15 | 11 |
+| **Backend** | `auth/`, `users/`, `households/`, `common/guards`, `common/decorators` | `medicines/` (incl. safety checks), `courses/`, `categories/`, `audit/` | `alerts/` (alerts, notifications, reminders, analytics, daily job) |
+| **Frontend** | `pages/auth`, `pages/household`, `context/AuthContext`, `routes/guards` | `pages/inventory` (incl. Dose courses), `pages/admin/AuditLogPage` | `pages/alerts` (Dashboard, Alerts, Insights) |
+| **Entities** | User, Household | Medicine, DoseCourse, Category, AuditLog | Notification, ReminderSetting |
+| **Screens** | Login/Register, Household & members, Profile | Medicines, Add/Edit form, Details + history, Dose courses, Activity log (admin) | Dashboard, Alerts (5 tabs), Insights & reminders |
+| **Endpoints** | 11 | 21 | 11 |
 | **Shared** | `components/ui.jsx`, `components/Layout.jsx`, `styles/app.css`, `api/`, `hooks/` - built together in week 1 | | |
 
 ## What each module actually does
@@ -49,6 +49,8 @@ Tests: `cd backend && npm test` (45 backend tests: end-to-end API tests against 
 - **Use a dose / Refill** - the multi-entity workflow: ONE transaction locks the row, changes stock, writes the audit entry and raises a low-stock notification for the whole household when stock crosses the threshold. Expired medicine cannot be used without an explicit override. Stock can never go below 0 (API check + DB `CHECK` constraint).
 - **Audit trail:** `audit_logs` records who / what / which record / when, with a field-level diff for edits. Written inside the same transaction, so a rejected request leaves no entry. Secrets are stripped by a sanitiser. Admin-only screen with filters + pagination; per-medicine History tab for everyone.
 - CSV export (spreadsheet-formula-injection safe).
+- **Dose schedules & adherence:** a course (medicine, person, dose, times per day, start/end) generates the scheduled doses; the **Taken** button records each dose through the same use-a-dose workflow, and the courses screen shows adherence %, current/longest streaks, missed doses, and a note when a course ends with tablets left over.
+- **Safety checks before a dose:** each medicine can record its `activeIngredient` (the photo scan can suggest it). Before a dose is recorded, the app warns about an allergy match for the chosen person, the same ingredient taken from another medicine in the last 24 hours, and known interactions from the public **openFDA drug labels** API. Warnings open a dialog - cancel, or confirm anyway (the confirmation is written to the audit log). If the interaction check cannot run, that is shown as a warning instead of being silently skipped. A visible note says this is not medical advice and names the data source.
 
 **Member 3 - Alerts, Dashboard & Insights**
 - Dashboard: counts, "needs attention" list, recent activity. Alerts: expiring / expired / low stock, **shopping list** (copy or print), notifications (read/unread).
@@ -56,7 +58,7 @@ Tests: `cd backend && npm test` (45 backend tests: end-to-end API tests against 
 - Insights: by category, expiry timeline (next 6 months), doses per day (last 14 days, from the audit log) and a waste check.
 
 ## Beyond the brief (added so the project is not "too simple")
-Invite codes & role management · expired-medicine safety check · row locking so two people can't over-use the last tablets · notification de-duplication · shopping list · CSV export · large-text mode · responsive layout with phone bottom-nav · server-side activity log with diffs · global consistent error format.
+Invite codes & role management · expired-medicine safety check · dose courses with adherence streaks · allergy/duplicate-ingredient/interaction warnings (openFDA) · row locking so two people can't over-use the last tablets · notification de-duplication · shopping list · CSV export · large-text mode · responsive layout with phone bottom-nav · server-side activity log with diffs · global consistent error format.
 
 ### Daily email reminders
 
@@ -75,15 +77,15 @@ On **Add medicine**, take or upload a photo of the box and the form is pre-fille
 ## Requirements checklist
 | Requirement | Where |
 |---|---|
-| 5+ screens, responsive, search/filter, loading & error states | 10 screens; `Spinner`/`SkeletonList`/`Alert`/`EmptyState` in `components/ui.jsx` |
+| 5+ screens, responsive, search/filter, loading & error states | 11 screens; `Spinner`/`SkeletonList`/`Alert`/`EmptyState` in `components/ui.jsx` |
 | Custom hook + Context | `hooks/useFetch`, `hooks/useDebounce`; `AuthContext`, `ToastContext` |
-| 8+ endpoints, 3 business modules | 36 endpoints; households / inventory / alerts modules |
-| 4+ related entities, constraints | 7 entities; unique email & invite code, `CHECK quantity >= 0`, FKs with cascade / set-null |
+| 8+ endpoints, 3 business modules | 43 endpoints; households / inventory (incl. courses) / alerts modules |
+| 4+ related entities, constraints | 8 entities; unique email & invite code, `CHECK quantity >= 0`, FKs with cascade / set-null |
 | Two roles enforced by guards | `RolesGuard` + `@Roles()`; UI hides admin screens but the API is the real enforcement |
 | Multi-entity workflow | `MedicinesService.useDose()` |
 | Audit trail + protected admin screen | `audit/`, `pages/admin/AuditLogPage.jsx` |
 | Validation, errors, no secrets | `class-validator` DTOs + `ValidationPipe(whitelist, forbidNonWhitelisted)`; `AllExceptionsFilter`; `.env` git-ignored |
 | Migrations + seed | `backend/src/database/migrations`, `npm run seed` |
-| Postman tests | `postman/` (16 requests incl. 401, 403, 400, workflow) |
-| CI | `.github/workflows/ci.yml` (typecheck, build, 26 tests on a Postgres service; frontend test + build) |
+| Postman tests | `postman/` (20 requests incl. 401, 403, 400, workflow, safety check, course + Taken) |
+| CI | `.github/workflows/ci.yml` (typecheck, build, backend tests on a Postgres service; frontend test + build) |
 

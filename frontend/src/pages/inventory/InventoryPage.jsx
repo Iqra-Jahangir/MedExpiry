@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import useDebounce from '../../hooks/useDebounce';
 import useFetch from '../../hooks/useFetch';
+import SafetyWarningDialog, { safetyWarningsFrom } from '../../components/SafetyWarnings';
 import { STORAGE, daysText, errorMessage, formatDate } from '../../utils/format';
 
 function CategoriesModal({ onClose, onChanged }) {
@@ -37,20 +38,25 @@ export default function InventoryPage() {
   const [filters, setFilters] = useState({ categoryId: '', status: params.get('status') || '', storage: '', sort: 'expiry' });
   const [showCats, setShowCats] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [safety, setSafety] = useState(null); // { med, payload } awaiting confirmation
   const q = useDebounce(search);
   const cats = useFetch(() => categoryApi.list());
   const meds = useFetch(() => medicineApi.list({ search: q || undefined, categoryId: filters.categoryId || undefined, status: filters.status || undefined, storage: filters.storage || undefined, sort: filters.sort }), [q, filters.categoryId, filters.status, filters.storage, filters.sort]);
   const setF = (k) => (e) => { setFilters({ ...filters, [k]: e.target.value }); params.delete('search'); params.delete('status'); setParams(params, { replace: true }); };
   const filtering = q || filters.categoryId || filters.status || filters.storage;
 
-  const useOne = async (m) => {
+  const useOne = async (m, confirmWarnings = false) => {
     setBusyId(m.id);
     try {
-      const r = await medicineApi.use(m.id, { amount: 1 });
+      const r = await medicineApi.use(m.id, { amount: 1, confirmWarnings });
+      setSafety(null);
       toast.success(`Used 1 ${m.unit.replace(/s$/, '')} of ${m.name}. ${r.after} left.`);
       if (r.lowStockAlert) toast.info(`${m.name} is running low - added to your alerts.`);
       meds.reload();
-    } catch (e) { toast.error(errorMessage(e)); } finally { setBusyId(null); }
+    } catch (e) {
+      const payload = safetyWarningsFrom(e);
+      if (payload) setSafety({ med: m, payload }); else toast.error(errorMessage(e));
+    } finally { setBusyId(null); }
   };
   const exportCsv = async () => {
     try {
@@ -63,6 +69,7 @@ export default function InventoryPage() {
   return (
     <>
       <PageHeader title="Medicines" subtitle="Everything in your household's cabinet">
+        <Link to="/courses" className="btn btn-secondary">⏰ Dose courses</Link>
         <Link to="/doctor-summary" className="btn btn-secondary">🩺 Doctor summary</Link>
         <Button variant="secondary" onClick={exportCsv}>⬇ Export</Button>
         {isAdmin && <Button variant="secondary" onClick={() => setShowCats(true)}>Categories</Button>}
@@ -82,7 +89,7 @@ export default function InventoryPage() {
             : <EmptyState icon="💊" title="Your cabinet is empty" action={<Link to="/medicines/new" className="btn">Add your first medicine</Link>}>Add what you have at home and MedExpiry will warn you before anything expires.</EmptyState>}</Card>
         ) : (
           <Card><div style={{ opacity: meds.loading ? 0.6 : 1 }}><Table rows={meds.data} columns={[
-            { key: 'name', header: 'Medicine', render: (m) => <><Link to={`/medicines/${m.id}`}><b>{m.name}</b></Link><div className="small muted">{m.category?.name || 'Uncategorised'}{m.forWhom ? ` · for ${m.forWhom}` : ''}</div></> },
+            { key: 'name', header: 'Medicine', render: (m) => <><Link to={`/medicines/${m.id}`}><b>{m.name}</b></Link><div className="small muted">{m.category?.name || 'Uncategorised'}{m.activeIngredient ? ` · ${m.activeIngredient}` : ''}{m.forWhom ? ` · for ${m.forWhom}` : ''}</div></> },
             { key: 'status', header: 'Status', render: (m) => <StatusBadge status={m.status} /> },
             { key: 'expiry', header: 'Expires', render: (m) => <>{formatDate(m.effectiveExpiryDate || m.expiryDate)}{m.expiredDueToOpening && <span className="small muted"> (opened)</span>}<div className="small muted">{daysText(m.daysLeft)}</div></> },
             { key: 'qty', header: 'Left', render: (m) => <b>{m.quantity} <span className="muted" style={{ fontWeight: 400 }}>{m.unit}</span></b> },
@@ -91,6 +98,7 @@ export default function InventoryPage() {
           ]} /></div></Card>
         )
       )}
+      {safety && <SafetyWarningDialog payload={safety.payload} busy={busyId === safety.med.id} onCancel={() => setSafety(null)} onConfirm={() => useOne(safety.med, true)} />}
       {showCats && <CategoriesModal onClose={() => setShowCats(false)} onChanged={() => { cats.reload(); meds.reload(); }} />}
     </>
   );
