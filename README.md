@@ -22,7 +22,7 @@ npm run dev                     # http://localhost:5173  (proxies /api to the ba
 
 Demo logins (from the seed): **admin@medexpiry.test / Admin@123** and **member@medexpiry.test / Member@123** (invite code `DEMO42`).
 
-Tests: `cd backend && npm test` (77 backend tests: end-to-end API tests against real PostgreSQL, scan-service, reminder-email, dose-schedule/adherence and safety-check tests with a mocked drug API; needs a `medexpiry_test` database) ·
+Tests: `cd backend && npm test` (95 backend tests: end-to-end API tests against real PostgreSQL, scan-service, reminder-email, dose-schedule/adherence and safety-check tests with a mocked drug API; needs a `medexpiry_test` database) ·
 `cd frontend && npm test` (4 tests) · Postman: import `postman/MedExpiry.postman_collection.json` and run it (20 requests, 40 assertions).
 
 ## Who owns what (each member = one vertical slice: database → API → screens)
@@ -37,6 +37,20 @@ Tests: `cd backend && npm test` (77 backend tests: end-to-end API tests against 
 | **Shared** | `components/ui.jsx`, `components/Layout.jsx`, `styles/app.css`, `api/`, `hooks/` - built together in week 1 | | |
 
 ## What each module actually does
+
+**Family members** (`people/`, `pages/family`)
+- Profiles for children and relatives without accounts: name, birth year (age is derived from it) and allergies.
+- `GET/POST /api/people`, `GET/PATCH/DELETE /api/people/:id`. Admins and members can view, add, edit and delete. Every query is scoped to the household.
+- A medicine's *Who is it for?* can point to a person, and dose safety checks use that person's allergies. Dose courses are still for account holders only.
+
+**Deploy with Docker**
+
+```bash
+cp .env.docker.example .env.docker   # then fill in the passwords
+docker compose -f docker-compose.prod.yml --env-file .env.docker up -d --build
+```
+
+The app is served on port 8080 (change with `WEB_PORT`). Migrations run when the backend starts. Use HTTPS in front of it for a public site.
 
 **Member 1 - Auth & Household**
 - Register as a new household admin *or* join with a 6-character invite code (unambiguous alphabet); login; bcrypt hashing; JWT; same error for unknown email and wrong password.

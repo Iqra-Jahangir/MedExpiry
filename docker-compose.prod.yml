@@ -1,0 +1,40 @@
+# Whole app. docker-compose.yml is still the database-only file for local development.
+name: medexpiry-prod
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: medexpiry
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: medexpiry
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medexpiry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env.docker
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: medexpiry
+      DB_NAME: medexpiry
+      DB_SYNC: "false"
+      DB_DROP_SCHEMA: "false"
+      DB_SSL: "false"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [backend]
+    ports: ["${WEB_PORT:-8080}:80"]
+
+volumes: { pgdata: {} }

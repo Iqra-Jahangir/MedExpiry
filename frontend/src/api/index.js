@@ -20,6 +20,13 @@ export const householdApi = {
 };
 
 // ---- Member 2: inventory & audit ----
+export const peopleApi = {
+  list: () => d(client.get('/people')),
+  create: (body) => d(client.post('/people', body)),
+  update: (id, body) => d(client.patch(`/people/${id}`, body)),
+  remove: (id) => d(client.delete(`/people/${id}`)),
+};
+
 export const medicineApi = {
   list: (params) => d(client.get('/medicines', { params })),
   get: (id) => d(client.get(`/medicines/${id}`)),

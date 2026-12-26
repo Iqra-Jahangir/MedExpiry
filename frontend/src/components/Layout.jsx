@@ -67,7 +67,8 @@ export default function Layout() {
   const { isAdmin } = useAuth();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const sideNav = [...NAV, { to: '/courses', icon: '⏰', label: 'Dose courses' }, { to: '/doctor-summary', icon: '🩺', label: 'Doctor visit' }];
+  const family = { to: '/family', icon: '🧒', label: 'Family' };
+  const sideNav = [...NAV, family, { to: '/courses', icon: '⏰', label: 'Dose courses' }, { to: '/doctor-summary', icon: '🩺', label: 'Doctor visit' }];
   const items = isAdmin ? [...sideNav, { to: '/activity', icon: '📜', label: 'Activity' }] : sideNav;
   const link = (n) => <NavLink key={n.to} to={n.to} end={n.end}><span className="ico" aria-hidden>{n.icon}</span>{n.label}</NavLink>;
   return (
@@ -84,7 +85,7 @@ export default function Layout() {
       <nav className="sidebar" aria-label="Main">{items.map(link)}</nav>
       <main className="main" id="main"><Outlet /></main>
       <footer className="footer">MedExpiry helps you keep track of medicines. It is not medical advice - always follow your doctor's or pharmacist's instructions.</footer>
-      <nav className="bottom-nav" aria-label="Main (mobile)">{NAV.map(link)}</nav>
+      <nav className="bottom-nav" aria-label="Main (mobile)">{[...NAV, family].map(link)}</nav>
     </div>
   );
 }

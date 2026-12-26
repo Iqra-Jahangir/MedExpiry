@@ -23,6 +23,7 @@ export class CreateMedicineDto {
   @IsOptional() @Transform(emptyToNull) @IsUUID() categoryId?: string | null;
   @IsOptional() @IsEnum(StorageType, { message: 'Storage must be one of ' + Object.values(StorageType).join(', ') }) storage?: StorageType;
   @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(60) forWhom?: string | null;
+  @IsOptional() @Transform(emptyToNull) @IsUUID() forPersonId?: string | null;
   @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(500) notes?: string | null;
 }
 export class UpdateMedicineDto extends PartialType(CreateMedicineDto) {}

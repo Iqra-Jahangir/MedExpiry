@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { householdApi, medicineApi } from '../../api';
+import { householdApi, medicineApi, peopleApi } from '../../api';
 import { Alert, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, Select, SkeletonList, StatusBadge, Table, Tabs } from '../../components/ui';
 import SafetyWarningDialog, { safetyWarningsFrom } from '../../components/SafetyWarnings';
 import { useAuth } from '../../context/AuthContext';
@@ -16,7 +16,7 @@ export function describeEntry(e) {
     case 'MEDICINE_REFILL': return `Added ${d.amount} (${d.before} → ${d.after})${d.newExpiryDate ? ` · new expiry ${formatDate(d.newExpiryDate)}` : ''}`;
     case 'MEDICINE_OPEN': return `Opened on ${formatDate(d.openedOn)}${d.useWithinDays ? ` · use within ${d.useWithinDays} days` : ''}${d.effectiveExpiryDate ? ` · effective expiry ${formatDate(d.effectiveExpiryDate)}` : ''}`;
     case 'MEDICINE_CREATE': return `Started with ${d.quantity}, expires ${formatDate(d.expiryDate)}`;
-    case 'MEDICINE_UPDATE': return Object.entries(d.changes || {}).map(([k, v]) => `${k}: ${v.from ?? '–'} → ${v.to ?? '–'}`).join('; ');
+    case 'MEDICINE_UPDATE': return Object.entries(d.changes || {}).filter(([k]) => k !== 'forPersonId').map(([k, v]) => `${k}: ${v.from ?? '–'} → ${v.to ?? '–'}`).join('; ');
     case 'MEDICINE_DELETE': return d.wasExpired ? 'Discarded (expired)' : 'Deleted';
     default: return '';
   }
@@ -26,9 +26,10 @@ function DoseModal({ med, onClose, onDone }) {
   const toast = useToast();
   const { user } = useAuth();
   const members = useFetch(() => householdApi.members());
+  const family = useFetch(() => peopleApi.list());
   const [amount, setAmount] = useState('1');
   const [note, setNote] = useState('');
-  const [personId, setPersonId] = useState(user.id);
+  const [personId, setPersonId] = useState(med.forPersonId || user.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [safety, setSafety] = useState(null);
@@ -52,6 +53,7 @@ function DoseModal({ med, onClose, onDone }) {
       {error && <Alert type="error">{error}</Alert>}
       <Select label="Who is taking it?" value={personId} onChange={(e) => setPersonId(e.target.value)}>
         {(members.data || [{ id: user.id, name: user.name }]).map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === user.id ? ' (me)' : ''}</option>)}
+        {(family.data || []).map((p) => <option key={p.id} value={p.id}>{p.name} (age {p.age})</option>)}
       </Select>
       <Input label={`How many ${med.unit}?`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} hint={`${med.quantity} ${med.unit} left`} />
       <Input label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. headache" />

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { householdApi, medicineApi } from '../../api';
+import { householdApi, medicineApi, peopleApi } from '../../api';
 import { Alert, Button, Card, EmptyState, PageHeader, Select, SkeletonList } from '../../components/ui';
 import useFetch from '../../hooks/useFetch';
 import { STORAGE, formatDate } from '../../utils/format';
@@ -13,11 +13,12 @@ export default function DoctorSummaryPage() {
   const meds = useFetch(() => medicineApi.list({ sort: 'name' }));
   const household = useFetch(() => householdApi.me());
   const members = useFetch(() => householdApi.members());
+  const family = useFetch(() => peopleApi.list());
   const [person, setPerson] = useState('ALL');
   const [includeExpired, setIncludeExpired] = useState(false);
 
-  const loading = (meds.loading && !meds.data) || (household.loading && !household.data) || (members.loading && !members.data);
-  const error = meds.error || household.error || members.error;
+  const loading = (meds.loading && !meds.data) || (household.loading && !household.data) || (members.loading && !members.data) || (family.loading && !family.data);
+  const error = meds.error || household.error || members.error || family.error;
 
   const peopleOptions = useMemo(() => {
     const names = new Set();
@@ -40,10 +41,11 @@ export default function DoctorSummaryPage() {
   );
 
   const recordedAllergies = useMemo(() => {
-    return (members.data || [])
+    const profiles = (family.data || []).map((p) => ({ ...p, allergies: p.allergies.join(', ') }));
+    return [...(members.data || []), ...profiles]
       .filter((u) => u.allergies && u.allergies.trim())
       .map((u) => ({ id: u.id, name: u.name, allergies: u.allergies.trim() }));
-  }, [members.data]);
+  }, [members.data, family.data]);
 
   if (loading) return <SkeletonList n={4} />;
   if (error) return <Alert type="error">{error}</Alert>;
