@@ -7,7 +7,9 @@ export const tokenStore = {
   clear() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
 };
 
-const client = axios.create({ baseURL: (import.meta.env.VITE_API_URL || '/api') });
+const client = axios.create({
+  baseURL: 'https://app-6b328e8976afea1a60d66df5.deploy.meerasolution.com/api',
+});
 
 client.interceptors.request.use((config) => {
   const t = tokenStore.get();
