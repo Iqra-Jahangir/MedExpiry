@@ -1,6 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { StorageType } from '../common/enums';
 import { Category } from '../categories/category.entity';
+import { Person } from '../people/person.entity';
 import { Household } from '../households/household.entity';
 import { User } from '../users/user.entity';
 
@@ -23,6 +24,10 @@ export class Medicine {
   @Column({ type: 'int', nullable: true }) useWithinDays: number | null;
   @Column({ type: 'enum', enum: StorageType, default: StorageType.ROOM_TEMPERATURE }) storage: StorageType;
   @Column({ type: 'varchar', length: 60, nullable: true }) forWhom: string | null;
+  /** Set when the medicine is for a saved family member; forWhom then holds that person's name. */
+  @ManyToOne(() => Person, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'forPersonId' }) forPerson: Person | null;
+  @Index() @Column({ type: 'uuid', nullable: true }) forPersonId: string | null;
   @Column({ type: 'text', nullable: true }) notes: string | null;
   @Column({ type: 'timestamp', nullable: true }) lastRefilledAt: Date | null;
   @ManyToOne(() => Category, (c) => c.medicines, { nullable: true, onDelete: 'SET NULL' })

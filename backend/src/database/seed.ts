@@ -11,6 +11,7 @@ import { AuditAction, Role, StorageType } from '../common/enums';
 import { Household } from '../households/household.entity';
 import { HouseholdsService } from '../households/households.service';
 import { MedicinesService } from '../medicines/medicines.service';
+import { PeopleService } from '../people/people.service';
 import { User } from '../users/user.entity';
 import { AuditService } from '../audit/audit.service';
 
@@ -58,6 +59,13 @@ async function main() {
     const created = await meds.create(admin, { name, categoryId: cats[cat], quantity, unit, lowStockThreshold, expiryDate: day(offset), storage, forWhom, activeIngredient });
     ids[name] = created.id;
   }
+  // Family members without accounts, with medicines linked to them (age and allergies feed the dose safety checks).
+  const people = app.get(PeopleService, { strict: false });
+  const thisYear = new Date().getUTCFullYear();
+  const zainab = await people.create(admin, { name: 'Zainab', birthYear: thisYear - 6, allergies: ['Penicillin'] });
+  const dada = await people.create(admin, { name: 'Dada Jan', birthYear: thisYear - 74, allergies: ['Aspirin', 'Sulfa drugs'] });
+  await meds.update(admin, ids['Cough syrup'], { forPersonId: zainab.id });
+  await meds.update(admin, ids['Eye drops'], { forPersonId: dada.id });
   // A little history so the activity feed, usage chart and per-medicine history are not empty.
   for (const [who, name, amount] of [[member, 'Paracetamol 500mg', 2], [admin, 'Cetirizine 10mg', 1], [member, 'Paracetamol 500mg', 1], [admin, 'Vitamin D3', 1], [member, 'Vitamin D3', 1], [admin, 'Ibuprofen 400mg', 2], [member, 'Paracetamol 500mg', 2]] as const)
     await meds.useDose(who, ids[name], { amount, confirmWarnings: true }); // demo history: warnings already 'confirmed'

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PillBars } from '../../components/charts';
 import { Link } from 'react-router-dom';
 import { alertsApi, reminderApi } from '../../api';
 import { Alert, Button, Card, PageHeader, SkeletonList } from '../../components/ui';
@@ -64,7 +65,7 @@ function Insights() {
       </Card>
       <Card title="Doses taken - last 14 days">
         <p className="muted" style={{ margin: 0 }}>{totalDoses === 0 ? 'No doses recorded yet. Use "Use 1" on a medicine to track it.' : `${totalDoses} dose${totalDoses === 1 ? '' : 's'} recorded across the household.`}</p>
-        <div className="columns" role="img" aria-label="Doses per day for the last 14 days">{data.usage.map((u) => <div className="col" key={u.date}>{u.doses > 0 && <b>{u.doses}</b>}<div className="stick" style={{ height: `${(u.doses / maxDose) * 100}%` }} /><span>{u.date.slice(8)}</span></div>)}</div>
+        {totalDoses > 0 && <div style={{ marginTop: 'var(--s2)' }}><PillBars data={data.usage.map((u) => ({ date: u.date, value: u.doses }))} /></div>}
       </Card>
       <Card title="Waste check">
         <p style={{ fontSize: '1.1rem' }}><b>{data.waste.discardedExpired}</b> medicine{data.waste.discardedExpired === 1 ? '' : 's'} thrown away expired</p>

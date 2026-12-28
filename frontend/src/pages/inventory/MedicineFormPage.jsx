@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { categoryApi, medicineApi } from '../../api';
+import { categoryApi, medicineApi, peopleApi } from '../../api';
 import { Alert, Button, Card, Input, PageHeader, Select, Spinner, Textarea } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import useFetch from '../../hooks/useFetch';
 import ScanBox from '../../components/ScanBox';
 import { STORAGE, computeEffectiveExpiry, errorMessage, formatDate, isRealDate, todayIso } from '../../utils/format';
 
-const EMPTY = { name: '', activeIngredient: '', quantity: '', unit: 'tablets', lowStockThreshold: '5', expiryDate: '', openedOn: '', useWithinDays: '', categoryId: '', storage: 'ROOM_TEMPERATURE', forWhom: '', notes: '' };
+const EMPTY = { name: '', activeIngredient: '', quantity: '', unit: 'tablets', lowStockThreshold: '5', expiryDate: '', openedOn: '', useWithinDays: '', categoryId: '', storage: 'ROOM_TEMPERATURE', forPersonId: '', forWhom: '', notes: '' };
 const UNITS = ['tablets', 'capsules', 'ml', 'bottle', 'tube', 'sachets', 'drops', 'patches', 'pieces'];
 
 /** One form used for BOTH "Add medicine" and "Edit medicine" (edit when the URL has an :id). */
@@ -17,6 +17,7 @@ export default function MedicineFormPage() {
   const nav = useNavigate();
   const toast = useToast();
   const cats = useFetch(() => categoryApi.list());
+  const people = useFetch(() => peopleApi.list());
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
@@ -26,7 +27,7 @@ export default function MedicineFormPage() {
 
   useEffect(() => {
     if (!editing) return;
-    medicineApi.get(id).then((m) => setForm({ name: m.name, activeIngredient: m.activeIngredient || '', quantity: String(m.quantity), unit: m.unit, lowStockThreshold: String(m.lowStockThreshold), expiryDate: m.expiryDate, openedOn: m.openedOn || '', useWithinDays: m.useWithinDays != null ? String(m.useWithinDays) : '', categoryId: m.categoryId || '', storage: m.storage, forWhom: m.forWhom || '', notes: m.notes || '' }))
+    medicineApi.get(id).then((m) => setForm({ name: m.name, activeIngredient: m.activeIngredient || '', quantity: String(m.quantity), unit: m.unit, lowStockThreshold: String(m.lowStockThreshold), expiryDate: m.expiryDate, openedOn: m.openedOn || '', useWithinDays: m.useWithinDays != null ? String(m.useWithinDays) : '', categoryId: m.categoryId || '', storage: m.storage, forPersonId: m.forPersonId || (m.forWhom ? 'other' : ''), forWhom: m.forWhom || '', notes: m.notes || '' }))
       .catch((e) => setApiError(errorMessage(e))).finally(() => setLoading(false));
   }, [id, editing]);
 
@@ -61,13 +62,14 @@ export default function MedicineFormPage() {
     const e = validate();
     setErrors(e); setApiError('');
     if (Object.keys(e).length) return;
+    const personId = form.forPersonId && form.forPersonId !== 'other' ? form.forPersonId : null;
     const body = {
       name: form.name.trim(), activeIngredient: form.activeIngredient.trim() || null, quantity: Number(form.quantity), unit: form.unit,
       lowStockThreshold: Number(form.lowStockThreshold), expiryDate: form.expiryDate,
       openedOn: form.openedOn || null,
       useWithinDays: form.useWithinDays ? Number(form.useWithinDays) : null,
       storage: form.storage, categoryId: form.categoryId || null,
-      forWhom: form.forWhom.trim() || null, notes: form.notes.trim() || null,
+      forPersonId: personId, ...(personId ? {} : { forWhom: (form.forPersonId === 'other' && form.forWhom.trim()) || null }), notes: form.notes.trim() || null,
     };
     setBusy(true);
     try {
@@ -95,7 +97,12 @@ export default function MedicineFormPage() {
             <Input label="Warn me when only this many are left" inputMode="numeric" value={form.lowStockThreshold} onChange={set('lowStockThreshold')} error={errors.lowStockThreshold} />
             <Select label="Category" value={form.categoryId} onChange={set('categoryId')}><option value="">No category</option>{(cats.data || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
             <Select label="Where is it stored?" value={form.storage} onChange={set('storage')}>{Object.entries(STORAGE).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}</Select>
-            <Input label="Who is it for? (optional)" value={form.forWhom} onChange={set('forWhom')} maxLength={60} placeholder="e.g. Grandma, Everyone" />
+            <Select label="Who is it for? (optional)" value={form.forPersonId} onChange={set('forPersonId')} error={people.error} hint={<Link to="/family">Manage family members</Link>}>
+              <option value="">Not specified</option>
+              {(people.data || []).map((p) => <option key={p.id} value={p.id}>{p.name} (age {p.age})</option>)}
+              <option value="other">Someone else / a group…</option>
+            </Select>
+            {form.forPersonId === 'other' && <Input label="Name or group" value={form.forWhom} onChange={set('forWhom')} maxLength={60} placeholder="e.g. Everyone, Adults" />}
             <Input label="Opened on (optional)" type="date" max={todayIso()} value={form.openedOn} onChange={set('openedOn')} error={errors.openedOn} hint="Leave blank if still sealed" />
             <Input label="Use within days after opening (optional)" inputMode="numeric" value={form.useWithinDays} onChange={set('useWithinDays')} error={errors.useWithinDays} hint="e.g. 28 for eye drops or syrups" />
           </div>

@@ -8,6 +8,7 @@ import {
   RecentUse, SAFETY_DISCLAIMER, SAFETY_SOURCE, SafetyWarning,
   allergyMatches, duplicateIngredientUses, normalizeIngredient,
 } from '../common/safety-checks';
+import { Person } from '../people/person.entity';
 import { User } from '../users/user.entity';
 import { DrugInteractionsService } from './drug-interactions.service';
 import { Medicine } from './medicine.entity';
@@ -34,12 +35,13 @@ export class SafetyService {
   constructor(
     @InjectRepository(Medicine) private medicines: Repository<Medicine>,
     @InjectRepository(User) private users: Repository<User>,
+    @InjectRepository(Person) private people: Repository<Person>,
     @InjectRepository(AuditLog) private auditLogs: Repository<AuditLog>,
     private drugApi: DrugInteractionsService,
   ) {}
 
   async check(user: AuthUser, med: Medicine, personId?: string): Promise<SafetyCheckResult> {
-    const person = await this.users.findOne({ where: { id: personId ?? user.id, householdId: user.householdId } });
+    const person = await this.findTaker(user.householdId, personId ?? user.id);
     if (!person) throw new BadRequestException('That person is not in your household');
 
     const warnings: SafetyWarning[] = [];
@@ -90,6 +92,14 @@ export class SafetyService {
       source: SAFETY_SOURCE,
       disclaimer: SAFETY_DISCLAIMER,
     };
+  }
+
+  /** An account holder or a family profile, from this household only. */
+  private async findTaker(householdId: string, id: string) {
+    const account = await this.users.findOne({ where: { id, householdId } });
+    if (account) return account;
+    const profile = await this.people.findOne({ where: { id, householdId } });
+    return profile && { id: profile.id, name: profile.name, allergies: profile.allergies.join(', ') };
   }
 
   /** MEDICINE_USE entries for this person in the recent window, with ingredients. */

@@ -121,7 +121,7 @@ function CourseCard({ course, onChanged }) {
         </div>
         <div role="progressbar" aria-valuenow={pct ?? 0} aria-valuemin="0" aria-valuemax="100" aria-label="Adherence"
           style={{ height: 10, borderRadius: 999, background: 'var(--border)', overflow: 'hidden', marginTop: 4 }}>
-          <div style={{ height: '100%', width: `${pct ?? 0}%`, background: pct != null && pct < 70 ? '#d97706' : '#16a34a' }} />
+          <div style={{ height: '100%', width: `${pct ?? 0}%`, background: pct != null && pct < 70 ? '#e0a02e' : '#4aa66a' }} />
         </div>
         <div className="small muted" style={{ marginTop: 6 }}>
           🔥 Current streak: <b>{a.currentStreakDays} day{a.currentStreakDays === 1 ? '' : 's'}</b>

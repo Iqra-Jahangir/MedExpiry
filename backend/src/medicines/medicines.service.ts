@@ -10,6 +10,7 @@ import { AuditAction, NotificationType } from '../common/enums';
 import { computeStatus, daysUntil, toView } from '../common/medicine-status';
 import { csvRow } from '../common/csv';
 import { computeStockForecast, FORECAST_WINDOW_DAYS } from '../common/stock-forecast';
+import { Person } from '../people/person.entity';
 import { CreateMedicineDto, MarkOpenedDto, MedicineQueryDto, RefillDto, UpdateMedicineDto, UseDoseDto } from './dto/medicine.dto';
 import { Medicine } from './medicine.entity';
 import { SafetyService } from './safety.service';
@@ -25,6 +26,20 @@ export class MedicinesService {
   private async assertCategory(m: EntityManager, user: AuthUser, categoryId?: string | null) {
     if (categoryId && !(await m.exists(Category, { where: { id: categoryId, householdId: user.householdId } })))
       throw new BadRequestException('That category does not exist in your household');
+  }
+  /**
+   * Keeps forPersonId and the forWhom text consistent. Picking a person (from this household only) sets the
+   * text to their name; typing different text or clearing the person removes the link.
+   */
+  private async resolveForWhom<T extends UpdateMedicineDto>(m: EntityManager, user: AuthUser, dto: T, current?: Medicine): Promise<T> {
+    if (dto.forPersonId) {
+      const person = await m.findOne(Person, { where: { id: dto.forPersonId, householdId: user.householdId } });
+      if (!person) throw new BadRequestException('That family member does not exist in your household');
+      return { ...dto, forWhom: person.name };
+    }
+    if (dto.forPersonId === null && current?.forPersonId) return { ...dto, forWhom: dto.forWhom ?? null };
+    if (dto.forPersonId === undefined && dto.forWhom !== undefined && current && dto.forWhom !== current.forWhom) return { ...dto, forPersonId: null };
+    return dto;
   }
   private async load(m: EntityManager, user: AuthUser, id: string, lock = false) {
     const med = await m.findOne(Medicine, { where: { id, householdId: user.householdId }, ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}) });
@@ -62,7 +77,8 @@ export class MedicinesService {
     this.assertNotFuture(dto.openedOn);
     return this.ds.transaction(async (m) => {
       await this.assertCategory(m, user, dto.categoryId);
-      const med = await m.save(Medicine, m.create(Medicine, { ...dto, householdId: user.householdId, createdById: user.id }));
+      const data = await this.resolveForWhom(m, user, dto);
+      const med = await m.save(Medicine, m.create(Medicine, { ...data, householdId: user.householdId, createdById: user.id }));
       await this.audit.log(m, user, AuditAction.MEDICINE_CREATE, { type: 'Medicine', id: med.id, label: med.name }, { quantity: med.quantity, expiryDate: med.expiryDate, openedOn: med.openedOn, useWithinDays: med.useWithinDays, activeIngredient: med.activeIngredient });
       return med;
     });
@@ -74,7 +90,7 @@ export class MedicinesService {
       const med = await this.load(m, user, id, true);
       if (dto.categoryId !== undefined) await this.assertCategory(m, user, dto.categoryId);
       const changes: Record<string, { from: any; to: any }> = {};
-      for (const [k, v] of Object.entries(dto)) if (v !== undefined && (med as any)[k] !== v) { changes[k] = { from: (med as any)[k], to: v }; (med as any)[k] = v; }
+      for (const [k, v] of Object.entries(await this.resolveForWhom(m, user, dto, med))) if (v !== undefined && (med as any)[k] !== v) { changes[k] = { from: (med as any)[k], to: v }; (med as any)[k] = v; }
       if (!Object.keys(changes).length) return med;
       await m.save(Medicine, med);
       await this.audit.log(m, user, AuditAction.MEDICINE_UPDATE, { type: 'Medicine', id, label: med.name }, { changes });
