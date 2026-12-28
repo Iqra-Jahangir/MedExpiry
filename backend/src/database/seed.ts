@@ -21,7 +21,7 @@ const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().sli
 async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   const ds = app.get(DataSource);
-  if (await ds.getRepository(User).exists({ where: { email: 'admin@medexpiry.test' } })) {
+  if (await ds.getRepository(User).exists({ where: { email: 'demoadmin@medexpiry.test' } })) {
     console.log('Demo data already present - nothing to do.');
     return app.close();
   }
@@ -35,8 +35,8 @@ async function main() {
     const u = await ds.getRepository(User).save({ name, email, role, householdId: hh.id, allergies: allergies ?? null, passwordHash: await bcrypt.hash(password, 10) });
     return { id: u.id, name: u.name, email: u.email, role: u.role, householdId: hh.id } as AuthUser;
   };
-  const admin = await mk('Ayesha Khan', 'admin@medexpiry.test', 'Admin@123', Role.ADMIN, 'ibuprofen');
-  const member = await mk('Bilal Khan', 'member@medexpiry.test', 'Member@123', Role.MEMBER);
+  const admin = await mk('Ayesha Khan', 'demoadmin@medexpiry.test', 'Admin@123', Role.ADMIN, 'ibuprofen');
+  const member = await mk('Bilal Khan', 'demomember@medexpiry.test', 'Member@123', Role.MEMBER);
   await ds.transaction((m) => app.get(AuditService).log(m, admin, AuditAction.HOUSEHOLD_CREATE, { type: 'Household', id: hh.id, label: hh.name }));
 
   const cats = Object.fromEntries((await ds.getRepository(Category).find({ where: { householdId: hh.id } })).map((c) => [c.name, c.id]));
@@ -83,8 +83,8 @@ async function main() {
     await ds.query(`UPDATE audit_logs SET "createdAt" = now() - ($1 || ' hours')::interval WHERE id = $2`, [String(hoursAgo[i] ?? 1), log.id]);
   const alerts = await app.get(AlertsService).runCheck(hh.id);
   console.log(`Seeded Khan Family: ${rows.length} medicines, ${alerts.created} notifications.`);
-  console.log('  Admin:  admin@medexpiry.test  / Admin@123');
-  console.log('  Member: member@medexpiry.test / Member@123   (invite code DEMO42)');
+  console.log('  Admin:  demoadmin@medexpiry.test  / Admin@123');
+  console.log('  Member: demomember@medexpiry.test / Member@123   (invite code DEMO42)');
   await app.close();
 }
 main().catch((e) => { console.error(e); process.exit(1); });
