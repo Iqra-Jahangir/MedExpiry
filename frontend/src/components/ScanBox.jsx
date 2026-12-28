@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, Button, Card, Modal } from './ui';
 import { medicineApi } from '../api';
 import { errorMessage } from '../utils/format';
@@ -98,7 +99,8 @@ export default function ScanBox({ onResult }) {
         </Button>
         {preview && <img src={preview} alt="Scanned medicine pack" style={{ height: 64, borderRadius: 8, border: '1px solid var(--border)' }} />}
       </div>
-      {camOpen && (
+      {/* Rendered on <body> (a portal): inside the card, the frosted-glass card and the form below it would clip and cover the pop-up. */}
+      {camOpen && createPortal(
         <Modal title="Point the camera at the box" onClose={closeCamera}>
           {camError ? <Alert type="error">{camError}</Alert> : (
             <>
@@ -107,7 +109,8 @@ export default function ScanBox({ onResult }) {
               <div className="row"><Button type="button" onClick={snap}>Capture</Button><Button type="button" variant="secondary" onClick={closeCamera}>Cancel</Button></div>
             </>
           )}
-        </Modal>
+        </Modal>,
+        document.body,
       )}
       {state === 'error' && <Alert type="error">{error}</Alert>}
       {nothing && <Alert type="info">We couldn't find a name or date. Try a closer, brighter photo with the printed text flat to the camera, or fill the form by hand.</Alert>}

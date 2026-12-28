@@ -88,6 +88,10 @@ On **Add medicine**, take or upload a photo of the box and the form is pre-fille
 
 - Backend: `POST /api/medicines/scan` (login required) sends the photo to Google Gemini and **validates** the answer (real dates only, known units, sane quantities) before returning it. Limited to 20 scans per user per hour.
 
+## Look and feel
+
+A calm, clinical-but-friendly interface for a healthcare tool: a soft mint canvas, deep-teal accents, pastel status cards, and rounded cards and pills. Colour is never the only signal (every status also has a text label and icon), text meets WCAG AA contrast, the focus ring is always visible, and the **large-text** mode and the phone layout (bottom navigation, 2x2 stat cards) are kept. The dashboard charts (cabinet-health donut, doses-per-day bars, mini bar glyphs on the stat cards) are drawn from real data with plain SVG and CSS, so there is no chart library to install. After `npm run seed`, the demo household includes two family members (Zainab, 6, allergic to penicillin; Dada Jan, 74) linked to medicines, so the Family page and the allergy checks have something to show.
+
 ## Requirements checklist
 | Requirement | Where |
 |---|---|

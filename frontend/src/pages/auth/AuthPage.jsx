@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from '../../components/icons';
 import { Alert, Button, Input } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { errorMessage } from '../../utils/format';
@@ -43,7 +44,7 @@ export default function AuthPage() {
   return (
     <div className="auth-wrap">
       <div className="card auth-card">
-        <div className="brand"><div className="emoji" aria-hidden>💊</div><h1>MedExpiry</h1><p className="muted">Know what's in your medicine cabinet before it expires.</p></div>
+        <div className="brand"><div className="mark" aria-hidden><Icon name="mark" size={34} /></div><h1>MedExpiry</h1><p className="muted">Know what's in your medicine cabinet before it expires.</p></div>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'login'} className={`tab${tab === 'login' ? ' on' : ''}`} onClick={() => { setTab('login'); setErrors({}); setApiError(''); }}>Log in</button>
           <button role="tab" aria-selected={tab === 'register'} className={`tab${tab === 'register' ? ' on' : ''}`} onClick={() => { setTab('register'); setErrors({}); setApiError(''); }}>Create account</button>

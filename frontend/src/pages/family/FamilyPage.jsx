@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { peopleApi } from '../../api';
-import { Alert, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, SkeletonList, Table, Textarea } from '../../components/ui';
+import Icon from '../../components/icons';
+import { Alert, Button, ConfirmDialog, EmptyState, Input, Modal, PageHeader, SkeletonList, Textarea } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import useFetch from '../../hooks/useFetch';
 import { errorMessage } from '../../utils/format';
+import { AGE_GROUP_LABEL, ageGroupOf, ageLabel, initials } from '../../utils/person';
 
 /** One dialog for both adding and editing a family member. */
 function PersonDialog({ person, onClose, onSaved }) {
@@ -61,25 +63,38 @@ export default function FamilyPage() {
     setBusy(true);
     try { await peopleApi.remove(toDelete.id); toast.success(`${toDelete.name} was deleted`); people.reload(); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); setToDelete(null); }
   };
-  const add = <Button onClick={() => setEditing({})}>＋ Add family member</Button>;
+  const add = <Button onClick={() => setEditing({})}><Icon name="plus" size={18} />Add family member</Button>;
 
   return (
     <>
       <PageHeader title="Family members" subtitle="Profiles for children and relatives who don't have their own account.">{add}</PageHeader>
       {people.error && <Alert type="error">{people.error}</Alert>}
       {people.loading && !people.data ? <SkeletonList n={3} /> : people.data && (
-        <Card>
-          {people.data.length === 0 ? (
-            <EmptyState icon="👨‍👩‍👧" title="No family members yet" action={add}>Add someone to record their age and allergies.</EmptyState>
-          ) : (
-            <Table rows={people.data} columns={[
-              { key: 'name', header: 'Name', render: (p) => <b>{p.name}</b> },
-              { key: 'age', header: 'Age', render: (p) => <>{p.age} <span className="small muted">(born {p.birthYear})</span></> },
-              { key: 'allergies', header: 'Allergies', render: (p) => p.allergies.join(', ') || <span className="muted">None recorded</span> },
-              { key: 'x', header: '', className: 'actions', render: (p) => <div className="row"><Button variant="secondary" size="sm" onClick={() => setEditing(p)}>Edit</Button><Button variant="danger" size="sm" onClick={() => setToDelete(p)}>Delete</Button></div> },
-            ]} />
-          )}
-        </Card>
+        people.data.length === 0 ? (
+          <section className="card"><EmptyState icon="👨‍👩‍👧" title="No family members yet" action={add}>Add someone to record their age and allergies. MedExpiry uses them to warn you before a dose.</EmptyState></section>
+        ) : (
+          <div className="family-grid">
+            {people.data.map((p) => {
+              const group = ageGroupOf(p.age);
+              return (
+                <article key={p.id} className={`person-card ${group || ''}`}>
+                  <div className="top">
+                    <span className="avatar lg" aria-hidden="true">{initials(p.name)}</span>
+                    <div className="grow"><div className="name-row"><h3>{p.name}</h3>{group && <span className="chip group">{AGE_GROUP_LABEL[group]}</span>}</div><div className="small muted">{ageLabel(p.age)} · born {p.birthYear}</div></div>
+                  </div>
+                  <div>
+                    <div className="small muted" style={{ marginBottom: 6 }}>Allergies</div>
+                    {p.allergies.length ? <div className="chips">{p.allergies.map((a) => <span key={a} className="chip allergy"><Icon name="warn" size={13} />{a}</span>)}</div> : <span className="muted">None recorded</span>}
+                  </div>
+                  <div className="row" style={{ marginTop: 'auto' }}>
+                    <Button variant="secondary" size="sm" onClick={() => setEditing(p)}><Icon name="edit" size={16} />Edit</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setToDelete(p)} aria-label={`Delete ${p.name}`}><Icon name="trash" size={16} />Delete</Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
       )}
       {editing && <PersonDialog person={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); people.reload(); }} />}
       {toDelete && <ConfirmDialog danger title={`Delete ${toDelete.name}?`} message="Their age and allergies will be removed. Medicines stay, with the name kept as plain text." confirmText="Delete" loading={busy} onClose={() => setToDelete(null)} onConfirm={remove} />}
