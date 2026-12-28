@@ -1,13 +1,11 @@
-name: Seed MedExpiry Demo Data
+name: Check MedExpiry Demo Data
 
 on:
   workflow_dispatch:
 
 jobs:
-  seed-demo:
+  check-demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
     defaults:
       run:
         working-directory: backend
@@ -20,21 +18,55 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies
         run: npm ci --include=dev
 
-      - name: Seed demo data
-        run: npm run seed
+      - name: Check database
+        run: |
+          node <<'NODE'
+          const { Client } = require('pg');
+
+          async function main() {
+            const db = new Client({
+              host: process.env.DB_HOST,
+              port: Number(process.env.DB_PORT),
+              user: process.env.DB_USER,
+              password: process.env.DB_PASSWORD,
+              database: process.env.DB_NAME,
+              ssl: { rejectUnauthorized: false }
+            });
+
+            await db.connect();
+
+            const result = await db.query(`
+              SELECT
+                u.email,
+                u.role,
+                h.name AS household,
+                (SELECT COUNT(*) FROM medicines m
+                 WHERE m."householdId" = h.id) AS medicines,
+                (SELECT COUNT(*) FROM people p
+                 WHERE p."householdId" = h.id) AS people
+              FROM users u
+              LEFT JOIN households h ON h.id = u."householdId"
+              WHERE u.email IN (
+                'admin@medexpiry.test',
+                'member@medexpiry.test'
+              )
+            `);
+
+            console.log(JSON.stringify(result.rows, null, 2));
+            await db.end();
+          }
+
+          main().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
         env:
           DB_HOST: ${{ secrets.DB_HOST }}
           DB_PORT: ${{ secrets.DB_PORT }}
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_NAME: ${{ secrets.DB_NAME }}
-          DB_SSL: "true"
-          DB_SYNC: "false"
-          DB_DROP_SCHEMA: "false"
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
