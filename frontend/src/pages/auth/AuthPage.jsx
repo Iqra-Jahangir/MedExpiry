@@ -70,8 +70,8 @@ export default function AuthPage() {
         {tab === 'login' && (
           <div className="demo-box">
             <b>Demo accounts</b> (after running the seed script):<br />
-            <button type="button" className="btn btn-link btn-sm" onClick={() => fill('admin@medexpiry.test', 'Admin@123')}>Use admin</button>
-            <button type="button" className="btn btn-link btn-sm" onClick={() => fill('member@medexpiry.test', 'Member@123')}>Use member</button>
+            <button type="button" className="btn btn-link btn-sm" onClick={() => fill('demoadmin@medexpiry.com', 'Admin@123')}>Use admin</button>
+            <button type="button" className="btn btn-link btn-sm" onClick={() => fill('demomember@medexpiry.com', 'Member@123')}>Use member</button>
           </div>
         )}
       </div>
