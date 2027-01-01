@@ -20,7 +20,7 @@ npm install
 npm run dev                     # http://localhost:5173  (proxies /api to the backend)
 
 
-Demo logins (from the seed): **admin@medexpiry.test / Admin@123** and **member@medexpiry.test / Member@123** (invite code `DEMO42`).
+Demo logins (from the seed): **admindemo@medexpiry.com / Admin@123** and **memberdemo@medexpiry.com / Member@123** (invite code `DEMO42`).
 
 Tests: `cd backend && npm test` (95 backend tests: end-to-end API tests against real PostgreSQL, scan-service, reminder-email, dose-schedule/adherence and safety-check tests with a mocked drug API; needs a `medexpiry_test` database) ·
 `cd frontend && npm test` (4 tests) · Postman: import `postman/MedExpiry.postman_collection.json` and run it (20 requests, 40 assertions).
@@ -51,6 +51,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.docker up -d --build
 ```
 
 The app is served on port 8080 (change with `WEB_PORT`). Migrations run when the backend starts. Use HTTPS in front of it for a public site.
+After deployed, the app runs on the link provided along with the repo.
 
 **Member 1 - Auth & Household**
 - Register as a new household admin *or* join with a 6-character invite code (unambiguous alphabet); login; bcrypt hashing; JWT; same error for unknown email and wrong password.
